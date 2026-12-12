@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Impostazioni · AIRcockpit</title>
+  <link rel="icon" href="/status-assets/asiair-favicon.png">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="tools-page">
+  <header class="topbar">
+    <div class="topbar-content">
+      <a class="brand" href="/">AIR<span>cockpit</span></a>
+      <nav class="cockpit-nav" aria-label="Menu principale"><a href="/"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Sessione</a><a href="/planner"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>Pianificazione</a><a href="/settings" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>Impostazioni</a>
+        <a href="/settings#info"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.4"/></svg>Info</a></nav>
+    </div>
+  </header>
+  <main>
+    <div class="heading"><h1>Impostazioni</h1></div>
+    <div class="tool-grid">
+    <section class="session planner-panel" aria-labelledby="connection-title">
+      <h2 id="connection-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20h.1"/></svg>Connessione ASIAIR</h2>
+      <div class="planner-fields">
+        <label for="connection-mode">Percorso dei dati
+          <select id="connection-mode" aria-describedby="connection-mode-note">
+            <option value="airbridge-lan" selected>LAN via AIRbridge</option>
+            <option value="telescope-network" disabled>Telescope Network · non disponibile</option>
+          </select>
+        </label>
+      </div>
+      <p class="subtle" id="connection-mode-note">Per usare Telescope Network da AIRcockpit serve un’interfaccia supportata da ZWO.</p>
+    </section>
+    <section class="section session planner-panel" aria-labelledby="api-title">
+      <h2 id="api-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a5 5 0 1 1-1 9l-8 8H2v-4l8-8a5 5 0 0 1 4-5M16 8h.1"/></svg>Chiave API Telescopius</h2>
+      <p>Sul PC avvia il collegamento Impostazioni, poi apri la configurazione locale per salvare o sostituire la chiave sul server.</p>
+      <div class="planner-fields"><a class="settings-link" href="http://127.0.0.1:3003/"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3h7v7m0-7L10 14M10 5H4v15h15v-6"/></svg>Apri configurazione locale</a></div>
+    </section>
+    </div>
+    <section id="info" aria-labelledby="info-title">
+      <div class="heading"><h1 id="info-title">Info · Telemetria</h1></div>
+      <article class="session planner-panel">
+        <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Quando si aggiornano i dati?</h2>
+        <p>AIRbridge legge le misure che l’ASIAIR invia all’app ZWO attraverso il Raspberry. La schermata aperta sul tablet determina quali letture l’app richiede.</p>
+        <dl class="reading-guide">
+          <div><dt>App in background</dt><dd>In due minuti nessuna nuova lettura di tensione e corrente. Sono arrivati due eventi del cooler.</dd></div>
+          <div><dt>Ritorno in primo piano</dt><dd>Si sono aggiornati camera, EAF, archivio e dithering. Su un’altra schermata sono arrivate due letture elettriche, poi si sono fermate.</dd></div>
+          <div><dt>Pannello Alimentazione</dt><dd>Per seguire tensione e corrente, lascia visibili volt e ampere. Il Raspberry ha ricevuto 51 campioni in 52 secondi.</dd></div>
+        </dl>
+        <p class="subtle">Prova con ASIAIR Mini 3.1 (15.71) in Station Mode e tablet Android. La frequenza può variare con dispositivo e versione dell’app.</p>
+      </article>
+      <article class="session planner-panel section">
+        <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>Come leggere gli indicatori</h2>
+        <p>Il LED verde indica che il Mini risponde. Il tempo in alto a destra su ogni misura indica quando è arrivato il campione. Dopo un minuto le letture protette diventano grigie e conservano l’ultimo valore.</p>
+        <p>AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.</p>
+        <p>La sessione del tablet consente la lettura passiva. Per inviare comandi al Mini, AIRcockpit richiede una propria autenticazione.</p>
+      </article>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pianificazione · AIRcockpit</title>
+  <link rel="icon" href="/status-assets/asiair-favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/planner.js" defer></script>
+</head>
+<body class="tools-page">
+  <header class="topbar">
+    <div class="topbar-content">
+      <a class="brand" href="/">AIR<span>cockpit</span></a>
+      <nav class="cockpit-nav" aria-label="Menu principale"><a href="/"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Sessione</a><a href="/planner" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>Pianificazione</a><a href="/settings"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>Impostazioni</a>
+        <a href="/settings#info"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.4"/></svg>Info</a></nav>
+    </div>
+  </header>
+  <main>
+    <div class="heading"><h1>Pianificazione</h1></div>
+    <section class="session planner-panel" id="handoff" aria-labelledby="handoff-title" hidden>
+      <h2 id="handoff-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1"/></svg>Target ricevuto da Telescopius</h2>
+      <p id="handoff-coordinates"></p>
+      <form class="planner-fields" id="handoff-form">
+        <label class="check-field"><input type="checkbox" required> Confermo che le coordinate sono J2000</label>
+        <button>Aggiungi alla bozza</button>
+      </form>
+    </section>
+    <div class="tool-grid sources">
+    <section class="session planner-panel" aria-labelledby="telescopius-title">
+      <h2 id="telescopius-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-16 0 8 8 0 1 1 16 0M12 1v6m0 10v6M1 12h6m10 0h6M12 12h.1"/></svg>Telescopius</h2>
+      <details>
+        <summary>Configura «Send to → Custom URL»</summary>
+        <label>URL template <input id="handoff-template" readonly></label>
+      </details>
+      <form class="planner-fields" id="catalogue">
+        <label>Nome o sigla dell’oggetto <input name="value" required maxlength="120" placeholder="M 42"></label>
+        <button><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg>Cerca</button>
+      </form>
+      <form class="planner-fields" id="observing-list">
+        <label>ID lista osservativa <input name="value" required maxlength="100"></label>
+        <button><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h6"/></svg>Carica lista</button>
+      </form>
+      <div id="matches" class="planner-matches" hidden>
+        <label>Target <select id="target-choice"></select></label>
+        <button id="add-choice" type="button">Aggiungi</button>
+        <button id="add-matches" type="button" class="secondary">Aggiungi tutti</button>
+      </div>
+      <details>
+        <summary>Importa un CSV da Telescopius</summary>
+      <form class="planner-fields" id="csv-import">
+        <label>CSV Telescopius <input name="file" type="file" accept=".csv,text/csv" required></label>
+        <label class="check-field"><input name="j2000" type="checkbox"> Framing esportato in J2000</label>
+        <label>RA decimale
+          <select name="decimalRa"><option value="">Unità nel CSV</option><option value="hours">Ore</option><option value="degrees">Gradi</option></select>
+        </label>
+        <button><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h6"/></svg>Importa CSV</button>
+      </form>
+      <p class="subtle">Nel Planetarium apri il framing, seleziona Export e scarica il CSV in J2000.</p>
+      </details>
+    </section>
+    <section class="section session planner-panel" aria-labelledby="share-title">
+      <h2 id="share-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6m-6 4h6"/></svg>Piano condiviso da ASIAIR</h2>
+      <form class="share-form" id="asiair-share">
+        <label>Incolla il testo da Plan → Share nell’app ASIAIR
+          <textarea name="share_text" required maxlength="262144" placeholder="Plan, RA, DEC, Angle" spellcheck="false"></textarea>
+        </label>
+        <button><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Importa bozza ASIAIR</button>
+      </form>
+    </section>
+    </div>
+    <p class="notice planner-feedback" id="planner-message" role="status" hidden></p>
+    <form class="section session planner-panel" id="draft">
+      <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>Bozza locale</h2>
+      <div class="planner-fields">
+        <label>Nome piano <input id="draft-name" required maxlength="160" value="Nuovo piano"></label>
+        <button id="new-target" type="button" class="secondary"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Nuovo target</button>
+        <label>Apri bozza JSON <input id="open-draft" type="file" accept=".json,application/json"></label>
+      </div>
+      <div id="targets"></div>
+      <div class="planner-fields">
+        <output id="integration">Integrazione totale 0 s</output>
+        <button><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 16v5h18v-5"/></svg>Scarica bozza</button>
+      </div>
+    </form>
+  </main>
+  <template id="target-row">
+    <fieldset class="planner-target">
+      <legend>Target</legend>
+      <div class="planner-fields">
+        <label>Nome <input name="name" required maxlength="160"></label>
+        <label>RA (ore) <input name="ra_hours" type="number" step="any" min="0" required></label>
+        <label>DEC (°) <input name="dec_deg" type="number" step="any" min="-90" max="90" required></label>
+        <label>Epoca
+          <select name="coordinate_epoch"><option value="J2000">J2000</option><option value="unspecified">Non dichiarata</option></select>
+        </label>
+        <label>Angolo Est (°) <input name="position_angle_east_deg" type="number" step="any"></label>
+        <label class="asiair-angle" hidden>Angolo ASIAIR (°) <input name="asiair_angle_deg" type="number" step="any"></label>
+      </div>
+      <div class="sequences"></div>
+      <div class="planner-fields">
+        <button type="button" class="secondary add-sequence"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg>Aggiungi sequenza</button>
+        <button type="button" class="secondary remove-target">Rimuovi target</button>
+      </div>
+    </fieldset>
+  </template>
+  <template id="sequence-row">
+    <div class="planner-fields planner-sequence">
+      <label>Frame
+        <select name="frame"><option value="light">Light</option><option value="dark">Dark</option><option value="flat">Flat</option><option value="bias">Bias</option></select>
+      </label>
+      <label>Esposizione (s) <input name="exposure_seconds" type="number" step="any" min="0" required></label>
+      <label>Scatti <input name="count" type="number" min="1" max="99999" required></label>
+      <label>Gain <input name="gain" type="number" min="0"></label>
+      <label>Binning <input name="binning" type="number" min="1" value="1"></label>
+      <label>Filtro <input name="filter" maxlength="80"></label>
+      <button type="button" class="secondary remove-sequence">Rimuovi sequenza</button>
+    </div>
+  </template>
+</body>
+</html>

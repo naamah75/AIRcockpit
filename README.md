@@ -1,0 +1,101 @@
+# AIRcockpit
+
+AIRcockpit is a self-hosted dashboard for monitoring ZWO ASIAIR imaging sessions and preparing capture plans on a local network. The interface is in Italian. The project is under development and has been tested with an ASIAIR Mini running 3.1 (15.71) in Station Mode through [AIRbridge](https://github.com/naamah75/AIRbridge).
+
+## Quick start
+
+Use Python 3.11 or later. The dashboard uses the Python standard library. Run these commands on the computer where you will open the browser.
+
+```sh
+git clone https://github.com/naamah75/AIRcockpit.git
+cd AIRcockpit
+python -m airbridge.dashboard --web-port 3002
+```
+
+Open [the local simulator](http://127.0.0.1:3002/). Simulation uses synthetic data and runs on loopback. Shutdown and restart are simulation controls only. Physical ASIAIR monitoring is read-only.
+
+## Live monitoring
+
+For a local browser, replace GATEWAY_IP with the private LAN address of the AIRbridge gateway.
+
+```sh
+python -m airbridge.dashboard --events GATEWAY_IP --web-port 3002 --timeout 20
+```
+
+**Sessione** offers a classic tabbed layout and an **Acquisizione** layout with a preview and six device panels. Select a device icon to focus on its readings. Select it again for the full overview. **Info** explains the age badges and refresh behavior. Preview availability depends on the frame service and connection quality.
+
+## Docker Compose on Linux
+
+Use a trusted private network. The dashboard uses host networking and serves HTTP to the configured LAN subnet. Keep it off the public Internet. Install Docker with Compose, then run these commands from your checkout on the Linux host.
+
+```sh
+mkdir -p captures
+sudo install -d -m 0700 -o 65532 -g 65532 settings
+docker pull python:3.13-slim
+```
+
+Create a local `.env` in the project root. Replace the example addresses with your gateway LAN IP, dashboard server IP with its LAN prefix, and the Mini's IP on the gateway hotspot.
+
+```dotenv
+AIRBRIDGE_EVENT_HOST=192.168.50.20
+AIRBRIDGE_LAN_ADDRESS=192.168.50.30/24
+AIRBRIDGE_WEB_PORT=3002
+AIRCOCKPIT_ASIAIR_ADDRESS=192.168.80.10
+```
+
+```sh
+docker compose --env-file .env -f deploy/compose.dashboard.yml up -d
+docker compose --env-file .env -f deploy/compose.dashboard.yml ps
+```
+
+Open the dashboard using the server LAN IP and port 3002. The Compose service expects the image to be present locally. The Python package and container retain their original AIRbridge names for compatibility.
+
+## Optional passive telemetry
+
+On the Raspberry Pi running AIRbridge, install tcpdump and clone this repository. From the AIRcockpit checkout run the following command using the gateway LAN address, the dashboard host LAN address and the ASIAIR hotspot address, in that order.
+
+```sh
+sudo bash deploy/enable-live-telemetry.sh GATEWAY_IP DASHBOARD_IP ASIAIR_IP
+```
+
+The service extracts selected readings from replies crossing the gateway and serves them to the designated dashboard host on port 8091. Compose enables this feed. For a Python deployment add `--relay-telemetry-port 8091` to the live command. The tablet must reach ASIAIR through the gateway for the relay to see its replies.
+
+### When readings refresh in AIRcockpit
+
+With passive telemetry enabled, the Raspberry Pi can read selected measurements from ASIAIR replies passing through the gateway. The official app requests different measurements depending on the screen in use. The green connection indicator in AIRcockpit shows that the controller is responding. Check the age badge on each value to see when that measurement last arrived.
+
+We tested an ASIAIR Mini running firmware 3.1 (15.71) in Station Mode through AIRbridge with the ZWO app on an Android tablet.
+
+| Tablet screen | What AIRcockpit received |
+| --- | --- |
+| App in the background | No new voltage or current samples for two minutes. Two cooler power events still arrived. |
+| App back in the foreground on another screen | Camera, focuser, storage and dithering settings refreshed. Two electrical readings arrived, then stopped. |
+| Power panel showing volts and amps | The gateway observed 51 distinct electrical samples in 52 seconds. The focuser reading kept its earlier timestamp. |
+
+For continuous voltage and current readings on this setup, keep the Power panel visible. AIRcockpit polls the gateway every two seconds and estimates watts from voltage × current. The event log groups repeated values. Individual readings may refresh at different rates on other app versions and devices.
+
+This observation was read-only. The separate AIRcockpit connection still received an authentication challenge while the tablet was connected.
+
+## Pianificazione and settings
+
+- Import Telescopius CSV files, use the **Send to → Custom URL** template from Pianificazione, or paste text from **Plan → Share** in the ASIAIR app. Check the coordinate epoch and RA units before adding targets.
+- Add exposures, frame counts, filters, gain and binning. Download your draft as JSON and reopen it later. The dashboard keeps drafts local. Upload to a physical Mini and Telescope Network access remain pending supported authentication.
+- For optional Telescopius searches, set `TELESCOPIUS_API_KEY` in the server's local environment before starting the dashboard. With Compose, you can also use the Windows settings helper below. It requires Python, OpenSSH, a trusted SSH host key and an account authorized for Docker on the server.
+
+```powershell
+.\deploy\open-aircockpit-settings.ps1 -ServerName SERVER_NAME -SshUser SSH_USER
+```
+
+Use the local settings page on the Windows PC to save the key. It is passed to the container through SSH and stored in the mounted settings directory. Keep keys, captures and personal configuration outside version control.
+
+## Verification
+
+Run the loopback and simulator tests from the project root.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+## License
+
+[MIT](LICENSE)

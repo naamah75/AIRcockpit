@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+captures/
+settings/
+
+.env
+.env.*
+*.pcap*
+*.key
+*.pem
+*.fits

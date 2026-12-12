@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101112">
+  <title>Sessione ASIAIR · AIRcockpit</title>
+  <link rel="icon" type="image/png" sizes="64x64" href="/status-assets/asiair-favicon.png">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body class="monitor-page">
+  <header class="topbar">
+    <div class="topbar-content">
+      <a class="brand" href="/">AIR<span>cockpit</span></a>
+      <nav class="cockpit-nav" aria-label="Menu principale">
+        <a href="/" aria-current="page"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>Sessione</a>
+        <a href="/planner"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M7 3v4m10-4v4M3 10h18M8 15l3 3 5-5"/></svg>Pianificazione</a>
+        <a href="/settings"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3m4 0h11M3 17h11m4 0h3M6 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 17a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>Impostazioni</a>
+      <a href="/settings#info"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.4"/></svg>Info</a></nav>
+    </div>
+  </header>
+  <main>
+    <div class="heading session-hero">
+      <div class="session-heading">
+        <h1>Sessione ASIAIR</h1>
+        <div class="status-strip" aria-label="Collegamento ASIAIR">
+          <span class="connection-badge" id="link-state" data-tone="checking" role="status">Verifica collegamento</span>
+          <span class="link-detail" id="device-address" hidden></span>
+          <span class="link-detail" id="relay-address" hidden></span>
+          <span class="link-detail" id="last-reply" hidden></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="session-toolbar">
+      <div class="session-tabs" role="tablist" aria-label="Viste della sessione">
+        <button id="tab-principale" type="button" role="tab" aria-selected="true" aria-controls="principale">Pagina principale</button>
+        <button id="tab-parametri" type="button" role="tab" aria-selected="false" aria-controls="parametri" tabindex="-1">Parametri</button>
+        <button id="tab-immagine" type="button" role="tab" aria-selected="false" aria-controls="immagine" tabindex="-1">Immagine</button>
+        <button id="tab-grafico" type="button" role="tab" aria-selected="false" aria-controls="grafico" tabindex="-1">Grafico</button>
+        <button id="tab-eventi" type="button" role="tab" aria-selected="false" aria-controls="eventi" tabindex="-1">Registro eventi</button>
+      </div>
+      <nav class="acquisition-devices" id="acquisition-devices" aria-label="Accesso rapido ai dispositivi" hidden>
+      <button type="button" data-device="tab-camera" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="6" width="18" height="14" rx="3"/>
+          <circle cx="12" cy="13" r="3.5"/>
+          <path d="M7 6V3.5h5"/>
+        </svg>
+        Camera
+      </button>
+      <button type="button" data-device="tab-guida" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="6.5"/>
+          <circle cx="12" cy="12" r="1.5"/>
+          <path d="M12 2.5v3m0 13v3m-9.5-9.5h3m13 0h3"/>
+        </svg>
+        Guida
+      </button>
+      <button type="button" data-device="tab-montatura" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="m3.5 10 14-7 2.5 5-14 7zM16 4l2.5 5M12 12v4m0 0-5.5 5m5.5-5 5.5 5m-5.5-5v5"/>
+        </svg>
+        Montatura
+      </button>
+      <button type="button" data-device="tab-eaf" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="5" width="12" height="14" rx="2.5"/>
+          <circle cx="9" cy="12" r="2.5"/>
+          <path d="M15 10h3.5v4H15m3.5-2H22M5.5 5v-2m0 18v-2"/>
+        </svg>
+        EAF
+      </button>
+      <button type="button" data-device="tab-alimentazione" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M13.5 2.5 5 13h6l-.5 8.5L19 11h-6z"/>
+        </svg>
+        Alimentazione
+      </button>
+      <button type="button" data-device="tab-archivio" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="4" y="5" width="16" height="14" rx="3"/>
+          <path d="M4 13h16m-12 3h0m4 0h0"/>
+        </svg>
+        Archivio
+      </button>
+      </nav>
+      <div class="session-actions">
+        <label class="layout-control" for="session-layout">
+          Interfaccia
+          <select id="session-layout">
+            <option value="classic">Classica</option>
+            <option value="acquisition">Acquisizione</option>
+          </select>
+        </label>
+        <button class="refresh-button" id="refresh" type="button" disabled>
+          <span class="refresh-icon" aria-hidden="true">↻</span>
+          <span id="refresh-label">Aggiorna</span>
+        </button>
+      </div>
+    </div>
+
+    <section class="notice" id="notice" role="status" hidden></section>
+
+    <div class="session-workspace">
+    <section class="session-view" id="immagine" role="tabpanel" aria-labelledby="tab-immagine" tabindex="0" hidden>
+      <div class="section-head">
+        <h2 id="preview-title">Ultima immagine</h2>
+        <div class="preview-details">
+          <time class="metric-age" id="image-time" hidden></time>
+          <div class="exposure-clock" title="Tempo stimato alla fine della posa. Il download dell’anteprima può richiedere più tempo.">
+            <span>Prossima foto</span>
+            <strong id="preview-countdown" role="timer">—</strong>
+          </div>
+        </div>
+      </div>
+      <div class="preview">
+        <img id="last-image" alt="Ultima esposizione ASIAIR" hidden>
+        <p id="image-message">In attesa della prossima anteprima.</p>
+      </div>
+      <p class="subtle image-caption" id="image-name"></p>
+    </section>
+
+    <div class="session-rail">
+    <section class="session session-overview" id="principale" role="tabpanel" aria-labelledby="tab-principale" tabindex="0">
+      <div class="session-head">
+        <div>
+          <p class="label">Target</p>
+          <h2 id="target">Non disponibile</h2>
+          <p id="plan" class="subtle">Piano non disponibile</p>
+        </div>
+        <span class="capture-state" id="capture-state">Stato non disponibile</span>
+      </div>
+      <div class="progress-label">
+        <span>Avanzamento</span>
+        <span id="percentage">—</span>
+      </div>
+      <progress id="progress" max="100" value="0" aria-label="Percentuale di avanzamento"></progress>
+      <p class="frames" id="frames">Conteggio dei frame non disponibile</p>
+      <div class="exposure-clock overview-clock" title="Tempo stimato alla fine della posa. Il download dell’anteprima può richiedere più tempo.">
+        <span>Prossima foto</span>
+        <strong id="overview-countdown" role="timer">—</strong>
+      </div>
+      <dl class="overview-metrics">
+        <div class="metric"><dt>Temperatura camera</dt><dd id="main-temperature">—</dd></div>
+        <div class="metric" data-protected-read><dt>Potenza cooler</dt><dd id="main-cooler">—</dd></div>
+        <div class="metric"><dt>Stato montatura</dt><dd id="main-mount-status">—</dd></div>
+        <div class="metric"><dt>Altezza montatura</dt><dd id="main-altitude">—</dd></div>
+      </dl>
+    </section>
+
+    <div id="parametri" class="session-view" role="tabpanel" aria-labelledby="tab-parametri" tabindex="0" hidden>
+      <div class="device-tabs" role="tablist" aria-label="Dispositivi">
+        <button id="tab-camera" type="button" role="tab" aria-selected="true" aria-controls="device-camera">Camera</button>
+        <button id="tab-guida" type="button" role="tab" aria-selected="false" aria-controls="device-guida" tabindex="-1">Camera guida</button>
+        <button id="tab-montatura" type="button" role="tab" aria-selected="false" aria-controls="device-montatura" tabindex="-1">Montatura</button>
+        <button id="tab-eaf" type="button" role="tab" aria-selected="false" aria-controls="device-eaf" tabindex="-1">EAF</button>
+        <button id="tab-alimentazione" type="button" role="tab" aria-selected="false" aria-controls="device-alimentazione" tabindex="-1">Alimentazione</button>
+        <button id="tab-archivio" type="button" role="tab" aria-selected="false" aria-controls="device-archivio" tabindex="-1">Archivio</button>
+      </div>
+      <section id="device-camera" class="parameter-group" role="tabpanel" aria-labelledby="tab-camera" tabindex="0">
+        <h2 class="device-title">Camera</h2>
+        <dl>
+          <div class="metric" data-protected-read><dt>Modello</dt><dd id="camera-name">—</dd></div>
+          <div class="metric"><dt>Temperatura camera</dt><dd id="camera-c">—</dd></div>
+          <div class="metric" data-protected-read><dt>Potenza cooler</dt><dd id="cooler">—</dd></div>
+          <div class="metric"><dt>Esposizione</dt><dd id="exposure">—</dd></div>
+          <div class="metric"><dt>Gain</dt><dd id="gain">—</dd></div>
+          <div class="metric"><dt>Frame rimanenti</dt><dd id="remaining">—</dd></div>
+          <div class="metric" data-protected-read><dt>Posa impostata</dt><dd id="camera-exposure-setting">—</dd></div>
+          <div class="metric" data-protected-read><dt>Gain impostato</dt><dd id="camera-gain-setting">—</dd></div>
+          <div class="metric" data-protected-read><dt>Binning</dt><dd id="camera-bin">—</dd></div>
+          <div class="metric" data-protected-read><dt>Temperatura obiettivo</dt><dd id="camera-target">—</dd></div>
+          <div class="metric" data-protected-read><dt>Focale</dt><dd id="camera-focal-length">—</dd></div>
+        </dl>
+      </section>
+      <section id="device-guida" class="parameter-group" role="tabpanel" aria-labelledby="tab-guida" tabindex="0" hidden>
+        <h2 class="device-title">Camera guida</h2>
+        <dl>
+          <div class="metric"><dt>RMS totale</dt><dd id="guide-rms-total">—</dd></div>
+          <div class="metric"><dt>RMS RA</dt><dd id="guide-rms-ra">—</dd></div>
+          <div class="metric"><dt>RMS DEC</dt><dd id="guide-rms-dec">—</dd></div>
+          <div class="metric"><dt>Ultimo errore RA</dt><dd id="guide-error-ra">—</dd></div>
+          <div class="metric"><dt>Ultimo errore DEC</dt><dd id="guide-error-dec">—</dd></div>
+          <div class="metric"><dt>Impulso RA</dt><dd id="guide-impulse-ra">—</dd></div>
+          <div class="metric"><dt>Impulso DEC</dt><dd id="guide-impulse-dec">—</dd></div>
+          <div class="metric"><dt>Frame guida</dt><dd id="guide-frame">—</dd></div>
+          <div class="metric"><dt>SNR stella guida</dt><dd id="guide-snr">—</dd></div>
+          <div class="metric" title="StarMass, indicatore del segnale misurato sulla stella guida"><dt>Segnale stella guida</dt><dd id="guide-star-mass">—</dd></div>
+          <div class="metric"><dt>Codice errore guida</dt><dd id="guide-error-code">—</dd></div>
+        </dl>
+        <p class="metric-context"><span id="guide-note">In attesa di campioni di guida.</span> <time class="metric-age" id="guide-time" hidden></time></p>
+        <dl>
+          <div class="metric"><dt>Camera guida</dt><dd id="guide-name">—</dd></div>
+          <div class="metric"><dt>Stato guida</dt><dd id="guide-state">—</dd></div>
+          <div class="metric"><dt>Esposizione guida</dt><dd id="guide-exposure">—</dd></div>
+          <div class="metric"><dt>Gain camera guida</dt><dd id="guide-gain">—</dd></div>
+          <div class="metric"><dt>Binning camera guida</dt><dd id="guide-bin">—</dd></div>
+          <div class="metric"><dt>Risoluzione sensore</dt><dd id="guide-sensor-size">—</dd></div>
+          <div class="metric"><dt>Dimensione pixel</dt><dd id="guide-pixel-size">—</dd></div>
+          <div class="metric"><dt>Focale guida</dt><dd id="guide-focal-length">—</dd></div>
+          <div class="metric"><dt>Guida multistella</dt><dd id="guide-multi-star">—</dd></div>
+          <div class="metric"><dt>Dark della guida</dt><dd id="guide-dark">—</dd></div>
+          <div class="metric"><dt>ROI camera guida</dt><dd id="guide-subframe">—</dd></div>
+          <div class="metric" data-protected-read><dt>Dither</dt><dd id="dither-enabled">—</dd></div>
+          <div class="metric" data-protected-read><dt>Intervallo dither</dt><dd id="dither-interval">—</dd></div>
+          <div class="metric" data-protected-read><dt>Soglia di assestamento</dt><dd id="dither-settle">—</dd></div>
+        </dl>
+        <details class="device-details">
+          <summary>Limiti e calibrazione guida</summary>
+          <dl>
+            <div class="metric"><dt>Gain minimo</dt><dd id="guide-gain-min">—</dd></div>
+            <div class="metric"><dt>Gain massimo</dt><dd id="guide-gain-max">—</dd></div>
+            <div class="metric"><dt>Binning massimo</dt><dd id="guide-bin-max">—</dd></div>
+            <div class="metric"><dt>Durata impulso calibrazione</dt><dd id="guide-calibration-duration">—</dd></div>
+            <div class="metric"><dt>Durata massima RA</dt><dd id="guide-max-ra-duration">—</dd></div>
+            <div class="metric"><dt>Durata massima DEC</dt><dd id="guide-max-dec-duration">—</dd></div>
+            <div class="metric"><dt>Distanza massima di calibrazione</dt><dd id="guide-max-calibration-distance">—</dd></div>
+            <div class="metric"><dt>HFD minimo stella guida</dt><dd id="guide-min-star-hfd">—</dd></div>
+            <div class="metric"><dt>Posizione guida mantenuta</dt><dd id="guide-sticky-lock">—</dd></div>
+            <div class="metric"><dt>Caricamento automatico calibrazione</dt><dd id="guide-auto-load-calibration">—</dd></div>
+            <div class="metric"><dt>Rotazione automatica calibrazione</dt><dd id="guide-auto-rotate-calibration">—</dd></div>
+            <div class="metric"><dt>Rotatore invertito</dt><dd id="guide-rotator-reversed">—</dd></div>
+            <div class="metric"><dt>Inversione RA richiesta</dt><dd id="guide-requires-ra-flip">—</dd></div>
+            <div class="metric"><dt>Inversione DEC richiesta</dt><dd id="guide-requires-dec-flip">—</dd></div>
+            <div class="metric"><dt>Modalità Snap</dt><dd id="guide-snap-mode">—</dd></div>
+          </dl>
+        </details>
+      </section>
+      <section id="device-montatura" class="parameter-group" role="tabpanel" aria-labelledby="tab-montatura" tabindex="0" hidden>
+        <h2 class="device-title">Montatura</h2>
+        <dl>
+          <div class="metric"><dt>Modello</dt><dd id="mount-model">—</dd></div>
+          <div class="metric"><dt>Inseguimento</dt><dd id="mount-tracking">—</dd></div>
+          <div class="metric"><dt>Tensione montatura</dt><dd id="mount-volts">—</dd></div>
+          <div class="metric"><dt>Movimento</dt><dd id="mount-motion">—</dd></div>
+          <div class="metric"><dt>Esito Home</dt><dd id="mount-home">—</dd></div>
+          <div class="metric"><dt>Lato del meridiano</dt><dd id="mount-pier-side">—</dd></div>
+          <div class="metric"><dt>Firmware montatura</dt><dd id="mount-firmware">—</dd></div>
+          <div class="metric"><dt>Modalità montatura</dt><dd id="mount-run-mode">—</dd></div>
+          <div class="metric"><dt>Velocità di guida</dt><dd id="mount-guide-rate">—</dd></div>
+          <div class="metric"><dt>Velocità di movimento</dt><dd id="mount-slew-rate">—</dd></div>
+          <div class="metric"><dt>Mezza velocità</dt><dd id="mount-half-speed">—</dd></div>
+          <div class="metric"><dt>Volume segnale acustico</dt><dd id="mount-beep-volume">—</dd></div>
+          <div class="metric"><dt>Tempo siderale locale</dt><dd id="mount-sidereal-time">—</dd></div>
+        </dl>
+        <div class="instrument-panel">
+          <div>
+            <h3>Coordinate</h3>
+            <p id="coordinates">Coordinate non disponibili</p>
+            <p class="subtle" id="horizontal"></p>
+          </div>
+          <div>
+            <h3>Meridian flip</h3>
+            <p id="flip">Conto alla rovescia non disponibile</p>
+            <p class="subtle" id="transit"></p>
+          </div>
+        </div>
+      </section>
+      <section id="device-eaf" class="parameter-group" role="tabpanel" aria-labelledby="tab-eaf" tabindex="0" hidden>
+        <h2 class="device-title">EAF</h2>
+        <dl>
+          <div class="metric" data-protected-read><dt>Temperatura EAF</dt><dd id="eaf-c">—</dd></div>
+          <div class="metric" data-protected-read><dt>Posizione</dt><dd id="eaf-position">—</dd></div>
+          <div class="metric" data-protected-read><dt>Limite di corsa</dt><dd id="eaf-limit">—</dd></div>
+        </dl>
+        <p class="metric-context" id="eaf-note" hidden></p>
+      </section>
+      <section id="device-alimentazione" class="parameter-group" role="tabpanel" aria-labelledby="tab-alimentazione" tabindex="0" hidden>
+        <h2 class="device-title">Alimentazione</h2>
+        <dl class="power-grid">
+          <div class="metric" data-protected-read><dt>Tensione ASIAIR</dt><dd id="volts">—</dd></div>
+          <div class="metric" data-protected-read><dt>Corrente</dt><dd id="amps">—</dd></div>
+          <div class="metric" data-protected-read><dt id="watts-label">Potenza totale</dt><dd id="watts">—</dd></div>
+          <div class="metric"><dt>Temperatura controller</dt><dd id="controller-c">—</dd></div>
+        </dl>
+        <p class="metric-context" id="power-note"></p>
+        <div class="device-power" aria-labelledby="power-control-title">
+          <h2 id="power-control-title">Comandi ASIAIR</h2>
+          <div class="device-power-actions">
+            <button type="button" class="danger" data-simulated-power="shutdown" aria-describedby="power-control-state" disabled>Spegni ASIAIR</button>
+            <button type="button" data-simulated-power="restart" aria-describedby="power-control-state" disabled>Riavvia ASIAIR</button>
+          </div>
+          <p class="metric-context" id="power-control-state" role="status">Comandi disponibili in simulazione. Sul dispositivo reale serve un accesso autorizzato.</p>
+          <p class="metric-context" id="power-control-error" role="alert" hidden></p>
+        </div>
+      </section>
+      <section id="device-archivio" class="parameter-group" role="tabpanel" aria-labelledby="tab-archivio" tabindex="0" hidden>
+        <h2 class="device-title">Archivio</h2>
+        <dl>
+          <div class="metric" data-protected-read><dt>Spazio libero</dt><dd id="storage-free">—</dd></div>
+          <div class="metric" data-protected-read><dt>Capacità riportata</dt><dd id="storage-total">—</dd></div>
+        </dl>
+      </section>
+    </div>
+
+    </div>
+
+    <section class="session-view" id="grafico" role="tabpanel" aria-labelledby="tab-grafico" tabindex="0" hidden>
+      <div class="section-head">
+        <h2 id="chart-title">Andamento della sessione</h2>
+        <select id="chart-range" aria-label="Intervallo del grafico">
+          <option value="1">Ultima ora</option>
+          <option value="3" selected>Ultime 3 ore</option>
+          <option value="12">Ultime 12 ore</option>
+        </select>
+      </div>
+      <div class="chart-panel">
+        <canvas id="history-chart" role="img" aria-label="Dimensione stellare, temperatura EAF e altezza nel tempo"></canvas>
+        <p class="subtle chart-help">Ogni curva usa la propria scala. Passa sul grafico per leggere i valori all’ora selezionata.</p>
+        <div class="chart-legend" id="chart-legend"></div>
+        <p class="chart-cursor" id="chart-cursor" aria-hidden="true"></p>
+      </div>
+    </section>
+
+    <section class="session-view event-panel" id="eventi" role="tabpanel" aria-labelledby="tab-eventi" tabindex="0" hidden>
+      <div class="section-head"><h2 id="event-title">Registro eventi</h2></div>
+      <p class="subtle" id="empty-events">In attesa degli eventi della sessione.</p>
+      <ol class="event-log" id="event-log"></ol>
+    </section>
+    </div>
+    <footer>
+      <span id="updated"></span>
+      <span>Sola lettura</span>
+    </footer>
+  </main>
+</body>
+</html>

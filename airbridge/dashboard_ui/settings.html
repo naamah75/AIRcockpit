@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Impostazioni · AIRcockpit</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/settings.js" defer></script>
+</head>
+<body class="tools-page">
+  <header class="topbar"><div class="topbar-content"><span class="brand">AIR<span>cockpit</span></span></div></header>
+  <main>
+    <div class="heading"><h1>Impostazioni</h1></div>
+    <section class="session planner-panel" aria-labelledby="api-key-title">
+      <h2 id="api-key-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a5 5 0 1 1-1 9l-8 8H2v-4l8-8a5 5 0 0 1 4-5M16 8h.1"/></svg>Chiave API Telescopius</h2>
+      <p class="subtle" id="key-state">Verifica della configurazione…</p>
+      <form class="planner-fields" id="key-form">
+        <label>Nuova chiave API
+          <input id="key" type="password" required maxlength="256" autocomplete="off" spellcheck="false">
+        </label>
+        <button id="save-key" disabled><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a5 5 0 1 1-1 9l-8 8H2v-4l8-8a5 5 0 0 1 4-5M16 8h.1"/></svg>Salva chiave</button>
+      </form>
+      <p role="status" id="key-feedback"></p>
+    </section>
+  </main>
+</body>
+</html>
