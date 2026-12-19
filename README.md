@@ -2,6 +2,18 @@
 
 AIRcockpit is a self-hosted dashboard for monitoring ZWO ASIAIR imaging sessions and preparing capture plans on a local network. The interface is in Italian. The project is under development and has been tested with an ASIAIR Mini running 3.1 (15.71) in Station Mode through [AIRbridge](https://github.com/naamah75/AIRbridge).
 
+## What works without the ASIAIR app?
+
+AIRcockpit monitors physical devices in **read-only mode**. Development of features requiring an authentication challenge is on hold. Open **Info** in the dashboard for the in-app guide.
+
+| Setup | Available features |
+| --- | --- |
+| Official app closed | Spontaneous events, available mount and guiding data on TCP 4400, and local planning. |
+| Official app open on your phone or tablet | [Enable passive telemetry](#optional-passive-telemetry) and connect to ASIAIR through AIRbridge. Keep the relevant panel in the foreground. Connecting directly to ASIAIR Wi-Fi bypasses the gateway. |
+| App in the background or showing another panel | Some readings can stop. Check each age badge. After one minute, protected fields turn grey and keep the last value. The connection light alone cannot confirm fresh measurements. |
+
+The official app authenticates its own connection. Opening it does not authorize AIRcockpit to read, change or upload plans directly, shut down or restart your device. Use the official app for those operations. You can still import **Plan → Share** text into a local draft.
+
 ## Quick start
 
 Use Python 3.11 or later. The dashboard uses the Python standard library. Run these commands on the computer where you will open the browser.
@@ -58,7 +70,7 @@ On the Raspberry Pi running AIRbridge, install tcpdump and clone this repository
 sudo bash deploy/enable-live-telemetry.sh GATEWAY_IP DASHBOARD_IP ASIAIR_IP
 ```
 
-The service extracts selected readings from replies crossing the gateway and serves them to the designated dashboard host on port 8091. Compose enables this feed. For a Python deployment add `--relay-telemetry-port 8091` to the live command. The tablet must reach ASIAIR through the gateway for the relay to see its replies.
+The service extracts selected readings from replies crossing the gateway and serves them to the designated dashboard host on port 8091. Compose enables the consumer on the dashboard. For a Python deployment add `--relay-telemetry-port 8091` to the live command. Your phone or tablet must reach ASIAIR through the gateway for the relay to see its replies.
 
 ### When readings refresh in AIRcockpit
 

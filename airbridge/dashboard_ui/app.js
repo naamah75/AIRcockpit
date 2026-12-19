@@ -21,7 +21,7 @@ const captureStates = {
 const notices = {
   connecting: "Connessione alla sorgente degli eventi.",
   ready: "Premi Leggi stato per interrogare l’ASIAIR una sola volta.",
-  authentication_required: "L’ASIAIR è raggiungibile. Il firmware richiede autenticazione prima di consentire la lettura.",
+  authentication_required: "Lettura diretta sospesa. L’app ASIAIR può fornire misure tramite AIRbridge in modalità live.",
   unavailable: "Lettura non riuscita. Controlla la rete e riprova quando opportuno.",
   capture_unavailable: "Lo snapshot non contiene dati di sessione leggibili.",
   off: "L’ASIAIR simulato è spento.",
@@ -120,7 +120,7 @@ function showMetric(id, metrics, key, unit) {
   if (tile) tile.dataset.availability = unavailable ? "unavailable" : "";
   node.textContent = tile && unavailable && text === "—" ? "Non disponibile" : text;
   if (!hasTime) {
-    if (tile && unavailable) node.title = "In attesa di una lettura locale.";
+    if (tile && unavailable) node.title = "Misura assente. Vedi Info per le letture tramite app ASIAIR.";
     else node.removeAttribute("title");
     return;
   }
@@ -243,7 +243,7 @@ function renderPowerControl(control) {
     off: "Simulazione · ASIAIR spento",
   };
   field("power-control-state").textContent = available ? stateText[control.state] ?? "Simulazione" :
-    "Comandi disponibili in simulazione. Sul dispositivo reale serve un accesso autorizzato.";
+    "Comandi solo in simulazione. Per spegnere o riavviare l’ASIAIR usa l’app ufficiale.";
 }
 
 async function requestSimulatedPower(action) {
@@ -313,9 +313,12 @@ function renderTelemetry(data) {
   showMetric("guide-sensor-size", { size: guideSensorSize }, "size", "");
   const ra = metrics.ra_hours;
   const dec = metrics.dec_deg;
+  const missingLive = (...ids) => mode === "live" && ids.some(id =>
+    field(id).closest("[data-protected-read]")?.dataset.availability === "unavailable");
   const eafNote = field("eaf-note");
   eafNote.textContent = data.eaf_status === "closed" && !metrics.eaf_c && !metrics.eaf_position ?
-    "Il canale di lettura segnala EAF chiuso." : "";
+    "Il canale di lettura segnala EAF chiuso." : missingLive("eaf-c", "eaf-position") ?
+    "EAF senza dati recenti. Controlla il pannello EAF nell’app ASIAIR." : "";
   eafNote.hidden = !eafNote.textContent;
   const powerFlags = ["is_undervolt", "is_over_current", "is_overtemp"];
   const activeFlags = powerFlags.filter((key) => metrics[key]?.value === true && Date.now() / 1000 - metrics[key].at < 180);
@@ -325,7 +328,8 @@ function renderTelemetry(data) {
   field("watts-label").textContent = powerCapture ? "Potenza stimata" : "Potenza totale";
   const noElectricalData = !["input_voltage_v", "input_current_a", "power_w"].some((key) => metrics[key]);
   powerNote.textContent = [
-    noElectricalData ? "Tensione, corrente e potenza non ricevute su questa connessione." : "",
+    missingLive("volts", "amps") ? "Per volt e ampere lascia aperto Alimentazione nell’app ASIAIR via AIRbridge." :
+      noElectricalData ? "Tensione, corrente e potenza non ricevute su questa connessione." : "",
     ...activeFlags.map((key) => eventStates[key]),
   ].filter(Boolean).join(" · ");
   powerNote.hidden = !powerNote.textContent;
@@ -522,6 +526,7 @@ function renderConnection(data) {
 
 function render(data) {
   mode = data.mode;
+  field("reading-help").hidden = mode !== "live" && mode !== "device";
   const session = data.session ?? {};
   const completed = session.completed;
   const total = session.total;

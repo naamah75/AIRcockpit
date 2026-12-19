@@ -28,7 +28,7 @@
           </select>
         </label>
       </div>
-      <p class="subtle" id="connection-mode-note">Per usare Telescope Network da AIRcockpit serve un’interfaccia supportata da ZWO.</p>
+      <p class="subtle" id="connection-mode-note">Monitoraggio in sola lettura. Per le misure aggiuntive usa l’app ASIAIR su smartphone o tablet. <a href="#info">Come ricevere i dati</a></p>
     </section>
     <section class="section session planner-panel" aria-labelledby="api-title">
       <h2 id="api-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a5 5 0 1 1-1 9l-8 8H2v-4l8-8a5 5 0 0 1 4-5M16 8h.1"/></svg>Chiave API Telescopius</h2>
@@ -40,7 +40,9 @@
       <div class="heading"><h1 id="info-title">Info · Telemetria</h1></div>
       <article class="session planner-panel">
         <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Quando si aggiornano i dati?</h2>
-        <p>AIRbridge legge le misure che l’ASIAIR invia all’app ZWO attraverso il Raspberry. La schermata aperta sul tablet determina quali letture l’app richiede.</p>
+        <p><strong>Senza app</strong> puoi seguire gli eventi spontanei dell’ASIAIR e le letture disponibili di montatura e guida. Puoi sempre preparare bozze locali.</p>
+        <p><strong>Con l’app ASIAIR</strong> collega lo smartphone o il tablet all’ASIAIR passando per AIRbridge. Attiva la telemetria passiva sul Raspberry e lascia in primo piano il pannello che ti interessa. Se ti colleghi direttamente al Wi-Fi dell’ASIAIR, le risposte non passano dal Raspberry.</p>
+        <p>AIRcockpit mostra le misure che riceve. La sola apertura dell’app non garantisce che tutte le letture si aggiornino insieme.</p>
         <dl class="reading-guide">
           <div><dt>App in background</dt><dd>In due minuti nessuna nuova lettura di tensione e corrente. Sono arrivati due eventi del cooler.</dd></div>
           <div><dt>Ritorno in primo piano</dt><dd>Si sono aggiornati camera, EAF, archivio e dithering. Su un’altra schermata sono arrivate due letture elettriche, poi si sono fermate.</dd></div>
@@ -52,7 +54,7 @@
         <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>Come leggere gli indicatori</h2>
         <p>Il LED verde indica che il Mini risponde. Il tempo in alto a destra su ogni misura indica quando è arrivato il campione. Dopo un minuto le letture protette diventano grigie e conservano l’ultimo valore.</p>
         <p>AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.</p>
-        <p>La sessione del tablet consente la lettura passiva. Per inviare comandi al Mini, AIRcockpit richiede una propria autenticazione.</p>
+        <p><strong>Funzioni sospese.</strong> Quando l’ASIAIR richiede una verifica di autenticazione (challenge) sulla porta 4700, AIRcockpit si ferma. La sessione dell’app vale solo per quel dispositivo. Anche con l’app aperta, usa l’app ufficiale per leggere, modificare e inviare piani sull’ASIAIR, spegnerlo o riavviarlo.</p>
       </article>
     </section>
   </main>
