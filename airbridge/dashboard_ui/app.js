@@ -8,76 +8,131 @@ const layoutControl = field("session-layout");
 const deviceShortcuts = Array.from(field("acquisition-devices").querySelectorAll("[data-device]"));
 const simulatedPowerButtons = document.querySelectorAll("[data-simulated-power]");
 const layoutPreference = "aircockpit.session-layout";
-const number = new Intl.NumberFormat("it-IT", { maximumFractionDigits: 2 });
-const instant = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "medium" });
+const number = new Intl.NumberFormat(cockpitLocale, { maximumFractionDigits: 2 });
+const instant = new Intl.DateTimeFormat(cockpitLocale, { dateStyle: "medium", timeStyle: "medium" });
 const captureStates = {
-  complete: "Completata",
-  exposing: "Esposizione in corso",
-  idle: "Inattiva",
-  start: "Ultimo evento: inizio esposizione",
-  downloading: "Scaricamento del frame",
-  target_delay: "In attesa dell’orario previsto",
+  complete: tr("Completata"),
+  exposing: tr("Esposizione in corso"),
+  idle: tr("Inattiva"),
+  start: tr("Ultimo evento: inizio esposizione"),
+  downloading: tr("Scaricamento del frame"),
+  target_delay: tr("In attesa dell’orario previsto"),
 };
 const notices = {
-  connecting: "Connessione alla sorgente degli eventi.",
-  ready: "Premi Leggi stato per interrogare l’ASIAIR una sola volta.",
-  authentication_required: "Lettura diretta sospesa. L’app ASIAIR può fornire misure tramite AIRbridge in modalità live.",
-  unavailable: "Lettura non riuscita. Controlla la rete e riprova quando opportuno.",
-  capture_unavailable: "Lo snapshot non contiene dati di sessione leggibili.",
-  off: "L’ASIAIR simulato è spento.",
-  restarting: "L’ASIAIR simulato si sta riavviando.",
+  connecting: tr("Connessione alla sorgente degli eventi."),
+  ready: tr("Premi Leggi stato per interrogare l’ASIAIR una sola volta."),
+  authentication_required: tr("Lettura diretta sospesa. L’app ASIAIR può fornire misure tramite AIRbridge in modalità live."),
+  unavailable: tr("Lettura non riuscita. Controlla la rete e riprova quando opportuno."),
+  capture_unavailable: tr("Lo snapshot non contiene dati di sessione leggibili."),
+  off: tr("L’ASIAIR simulato è spento."),
+  restarting: tr("L’ASIAIR simulato si sta riavviando."),
 };
 let mode;
 let fetching = false;
 let history = {};
 let visibleSeries = [];
 let currentImage;
+const estimatedHfd = [];
+let previewScale;
+let guideTrace = [];
+
+function drawGuideTrace() {
+  const plot = field("guide-plot");
+  const w = plot.clientWidth, h = plot.clientHeight;
+  if (!w || !h || guideTrace.length < 2) return;
+  const ratio = window.devicePixelRatio || 1;
+  plot.width = w * ratio; plot.height = h * ratio;
+  const ctx = plot.getContext("2d");
+  ctx.scale(ratio, ratio);
+  const start = guideTrace[0][0], span = guideTrace.at(-1)[0] - start;
+  const limit = Math.max(.01, ...guideTrace.flatMap(p => [Math.abs(p[1]), Math.abs(p[2])]));
+  field("guide-span").textContent = "±" + number.format(limit) + " · " + Math.round(span) + " s";
+  ctx.fillStyle = "#374856";
+  ctx.fillRect(0, h/2, w, 1);
+  for (const [axis, color] of [[1, "#63caff"], [2, "#ff8088"]]) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    guideTrace.forEach((point, i) => {
+      const x = 2 + (w-4) * (point[0]-start) / Math.max(.001, span);
+      const y = h/2 - (h/2-5) * point[axis] / limit;
+      if (!i || point[0]-guideTrace[i-1][0] > 20 || point[3] || guideTrace[i-1][3]) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+      ctx.fillRect(x-1, y-1, 2, 2);
+    });
+    ctx.stroke();
+  }
+}
+
+function renderGuideImage(data) {
+  guideTrace = data.guide_trace ?? [];
+  field("guide-trend").hidden = guideTrace.length < 2;
+  drawGuideTrace();
+  const state = data.guide_preview_status;
+  field("guide-view").hidden = !state || state === "disabled";
+  const img = field("guide-image"), age = field("guide-age");
+  const stamp = data.guide_preview?.received_at;
+  age.hidden = img.hidden = !Number.isFinite(stamp);
+  if (!age.hidden) {
+    setAgeBadge(age, stamp);
+    if (img.dataset.frame !== String(stamp)) {
+      img.dataset.frame = String(stamp);
+      img.src = "/api/guide-image?t=" + stamp;
+    }
+  }
+  field("guide-caption").textContent = ({
+    waiting: tr("In attesa di guida attiva"), connecting: tr("Connessione alla camera guida"),
+    unavailable: tr("Anteprima guida non disponibile"), ok: tr("Camera guida")
+  })[state] + (state !== "ok" && !age.hidden ? tr(" · Immagine precedente") : "");
+}
+
+new ResizeObserver(drawGuideTrace).observe(field("guide-plot"));
 let currentExposure;
 let powerControl;
 let powerRequestPending = false;
-const clockTime = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-const eventDate = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium" });
-const times = new Intl.DateTimeFormat("it-IT", { hour: "2-digit", minute: "2-digit" });
+const clockTime = new Intl.DateTimeFormat(cockpitLocale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+const eventDate = new Intl.DateTimeFormat(cockpitLocale, { dateStyle: "medium" });
+const times = new Intl.DateTimeFormat(cockpitLocale, { hour: "2-digit", minute: "2-digit" });
 const eventNames = {
-  Exposure: "Esposizione", SaveImage: "Salvataggio frame", Sequence: "Sequenza",
-  Target: "Oggetto", MeridianFlip: "Meridian flip", AutoFocus: "Autofocus",
-  Alert: "Allarme", Warning: "Avviso", PiStatus: "Controller ASIAIR",
-  PowerSupply: "Alimentazione", Mount: "Montatura", Temperature: "Temperatura camera",
-  CoolerPower: "Potenza cooler", EAFStatusChange: "EAF",
-  GuideGain: "Gain camera guida", GuideBinning: "Binning camera guida",
-  GuideExposure: "Esposizione guida", GuideEquipment: "Camera guida", GuideSensor: "Sensore guida",
-  GuideState: "Stato guida", GuideSettings: "Impostazioni guida",
-  CameraGain: "Gain impostato", CameraBinning: "Binning camera", CameraExposure: "Posa impostata",
-  CameraTarget: "Temperatura obiettivo", FocalLength: "Focale", CameraName: "Camera",
-  Storage: "Archivio", Dither: "Dither",
+  Exposure: tr("Esposizione"), SaveImage: tr("Salvataggio frame"), Sequence: tr("Sequenza"),
+  Target: tr("Oggetto"), MeridianFlip: "Meridian flip", AutoFocus: "Autofocus",
+  Alert: tr("Allarme"), Warning: tr("Avviso"), PiStatus: tr("Controller ASIAIR"),
+  PowerSupply: tr("Alimentazione"), Mount: tr("Montatura"), Temperature: tr("Temperatura camera"),
+  CoolerPower: tr("Potenza cooler"), EAFStatusChange: "EAF",
+  GuideGain: tr("Gain camera guida"), GuideBinning: tr("Binning camera guida"),
+  GuideExposure: tr("Esposizione guida"), GuideEquipment: tr("Camera guida"), GuideSensor: tr("Sensore guida"),
+  GuideState: tr("Stato guida"), GuideSettings: tr("Impostazioni guida"),
+  CameraGain: tr("Gain impostato"), CameraBinning: tr("Binning camera"), CameraExposure: tr("Posa impostata"),
+  CameraTarget: tr("Temperatura obiettivo"), FocalLength: tr("Focale"), CameraName: "Camera",
+  Storage: tr("Archivio"), Dither: "Dither",
 };
 const eventStates = {
-  start: "avvio", complete: "completato", downloading: "scaricamento",
-  frame_start: "inizio frame", frame_complete: "frame completato",
-  is_overtemp: "temperatura elevata", is_undervolt: "sottotensione", is_over_current: "corrente eccessiva",
+  start: tr("avvio"), complete: tr("completato"), downloading: tr("scaricamento"),
+  frame_start: tr("inizio frame"), frame_complete: tr("frame completato"),
+  is_overtemp: tr("temperatura elevata"), is_undervolt: tr("sottotensione"), is_over_current: tr("corrente eccessiva"),
 };
 
 const eventSources = {
-  app_capture: "PCAP Android", relay_capture: "PCAP Raspberry", relay_live: "Raspberry",
-  direct: "Lettura AIRcockpit",
+  app_capture: tr("PCAP Android"), relay_capture: tr("PCAP Raspberry"), relay_live: "Raspberry",
+  direct: tr("Lettura AIRcockpit"),
 };
 const captureSources = new Set(["app_capture", "relay_capture"]);
 const metricLabels = {
   guide_state: {
-    stopped: "Ferma", idle: "Inattiva", looping: "Loop in corso", guiding: "In guida",
-    calibrating: "In calibrazione", paused: "In pausa", lostlock: "Stella persa", selected: "Stella selezionata",
+    stopped: tr("Ferma"), idle: tr("Inattiva"), looping: tr("Loop in corso"), guiding: tr("In guida"),
+    calibrating: tr("In calibrazione"), paused: tr("In pausa"), lostlock: tr("Stella persa"), selected: tr("Stella selezionata"),
   },
-  mount_home: { true: "Raggiunta", false: "Non confermata" },
-  mount_motion: { none: "Ferma", slew: "In movimento", slewing: "In movimento", move: "In movimento", moving: "In movimento", goto: "In movimento" },
-  mount_run_mode: { eq: "Equatoriale", altaz: "Altazimutale", az: "Altazimutale" },
-  mount_slew_rate: { max: "Massima" },
-  mount_beep_volume: { close: "Disattivato", low: "Basso", high: "Alto" },
-  pier_side: { east: "Est", west: "Ovest", unknown: "Sconosciuto" },
+  mount_home: { true: tr("Raggiunta"), false: tr("Non confermata") },
+  mount_motion: { none: tr("Ferma"), slew: tr("In movimento"), slewing: tr("In movimento"), move: tr("In movimento"), moving: tr("In movimento"), goto: tr("In movimento") },
+  mount_run_mode: { eq: tr("Equatoriale"), altaz: tr("Altazimutale"), az: tr("Altazimutale") },
+  mount_slew_rate: { max: tr("Massima") },
+  mount_beep_volume: { close: tr("Disattivato"), low: tr("Basso"), high: tr("Alto") },
+  pier_side: { east: tr("Est"), west: tr("Ovest"), unknown: tr("Sconosciuto") },
 };
 const readingUnits = {
-  controller_c: "°C", camera_c: "°C", eaf_c: "°C", eaf_position: "passi", cooler_pct: "%",
+  controller_c: "°C", camera_c: "°C", eaf_c: "°C", eaf_position: tr("passi"), cooler_pct: "%",
   input_voltage_v: "V", input_current_a: "A", power_w: "W",
-  mount_alt_deg: "°", az_deg: "°", eaf_limit: "passi",
+  mount_alt_deg: "°", az_deg: "°", eaf_limit: tr("passi"),
   camera_gain: "", camera_bin: "", camera_exposure_s: "s", camera_target_c: "°C", focal_length_mm: "mm",
   storage_free_mb: "MB", storage_total_mb: "MB", dither_interval: "", dither_settle: "″",
   guide_exposure_ms: "ms", guide_sensor_width: "px", guide_sensor_height: "px",
@@ -89,7 +144,7 @@ function metricText(metrics, key, unit) {
   if (key === "sidereal_time_hours") return coordinate(value, true);
   const label = metricLabels[key]?.[String(value).toLowerCase()];
   if (typeof label === "string") return label;
-  if (typeof value === "boolean") return value ? "Abilitato" : "Disabilitato";
+  if (typeof value === "boolean") return value ? tr("Abilitato") : tr("Disabilitato");
   if (typeof value === "string") return value;
   return Number.isFinite(value) ? number.format(value) + (unit ? " " + unit : "") : "—";
 }
@@ -97,8 +152,8 @@ function metricText(metrics, key, unit) {
 function updateMetricAge(badge, now) {
   const age = Math.max(0, Math.floor(now - Number(badge.dataset.observedAt)));
   const [seconds, unit] = age < 60 ? [1, "s"] : age < 3600 ? [60, "min"] :
-    age < 86400 ? [3600, "h"] : [86400, "g"];
-  badge.textContent = Math.floor(age / seconds) + " " + unit + " fa";
+    age < 86400 ? [3600, "h"] : [86400, cockpitEnglish ? "d" : "g"];
+  badge.textContent = Math.floor(age / seconds) + " " + unit + tr(" fa");
   badge.classList.toggle("metric-age-old", age >= 60);
 }
 
@@ -118,14 +173,14 @@ function showMetric(id, metrics, key, unit) {
   const unavailable = local && (!hasTime || text === "—" ||
     captureSources.has(metric.source) || Date.now() / 1000 - metric.at >= 60);
   if (tile) tile.dataset.availability = unavailable ? "unavailable" : "";
-  node.textContent = tile && unavailable && text === "—" ? "Non disponibile" : text;
+  node.textContent = tile && unavailable && text === "—" ? tr("Non disponibile") : text;
   if (!hasTime) {
-    if (tile && unavailable) node.title = "Misura assente. Vedi Info per le letture tramite app ASIAIR.";
+    if (tile && unavailable) node.title = tr("Misura assente. Vedi Info per le letture tramite app ASIAIR.");
     else node.removeAttribute("title");
     return;
   }
   const stamp = new Date(metric.at * 1000);
-  node.title = (tile && unavailable ? "Ultima lettura · " : "") +
+  node.title = (tile && unavailable ? tr("Ultima lettura · ") : "") +
     instant.format(stamp) + " · " + (eventSources[metric.source] ?? "AIRcockpit");
   const badge = document.createElement("time");
   badge.className = "metric-age";
@@ -142,10 +197,10 @@ function renderExposureCountdown(now) {
       const seconds = Math.ceil(remaining);
       label = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
     } else {
-      label = "In attesa del frame";
+      label = tr("In attesa del frame");
     }
   } else if (exposure?.state === "downloading") {
-    label = "Lettura camera";
+    label = tr("Lettura camera");
   }
   field("overview-countdown").textContent = label;
   field("preview-countdown").textContent = label;
@@ -168,7 +223,7 @@ function coordinate(value, isRA) {
 function readingText(key, value, source) {
   if (["camera_name", "guide_name"].includes(key) && typeof value === "string") return value;
   if (key === "guide_state" && typeof value === "string") return metricLabels.guide_state[value.toLowerCase()] ?? value;
-  if (key === "dither_enabled" && typeof value === "boolean") return value ? "abilitato" : "disabilitato";
+  if (key === "dither_enabled" && typeof value === "boolean") return value ? tr("abilitato") : tr("disabilitato");
   if (!Number.isFinite(value)) return "";
   if (key === "ra_hours") return "RA " + coordinate(value, true);
   if (key === "dec_deg") return "Dec " + coordinate(value, false);
@@ -176,25 +231,25 @@ function readingText(key, value, source) {
   const unit = readingUnits[key];
   if (unit === undefined) return "";
   const prefix = {
-    mount_alt_deg: "Alt ", az_deg: "Az ", storage_free_mb: "Liberi ", storage_total_mb: "Totali ",
-    eaf_limit: "Limite ", dither_interval: "Intervallo ", dither_settle: "Soglia ",
-    guide_sensor_width: "Larghezza ", guide_sensor_height: "Altezza ", guide_pixel_um: "Pixel ",
-    guide_focal_length_mm: "Focale ",
+    mount_alt_deg: "Alt ", az_deg: "Az ", storage_free_mb: tr("Liberi "), storage_total_mb: tr("Totali "),
+    eaf_limit: tr("Limite "), dither_interval: tr("Intervallo "), dither_settle: tr("Soglia "),
+    guide_sensor_width: tr("Larghezza "), guide_sensor_height: tr("Altezza "), guide_pixel_um: "Pixel ",
+    guide_focal_length_mm: tr("Focale "),
   }[key] ?? "";
-  const suffix = key === "power_w" && (source === "relay_capture" || source === "relay_live") ? " stimati" : "";
+  const suffix = key === "power_w" && (source === "relay_capture" || source === "relay_live") ? tr(" stimati") : "";
   return prefix + number.format(value) + (unit ? " " + unit : "") + suffix;
 }
 
 function mountStatusText(status, metrics) {
-  if (status === "not_reported") return "Stato non riportato";
-  if (status === "unavailable") return "Non raggiungibile";
-  if (status === "authentication_required") return "Autenticazione richiesta";
+  if (status === "not_reported") return tr("Stato non riportato");
+  if (status === "unavailable") return tr("Non raggiungibile");
+  if (status === "authentication_required") return tr("Autenticazione richiesta");
   if (status !== "ok") return "—";
   const movement = metrics.mount_motion?.value?.toLowerCase();
-  if (["slew", "slewing", "move", "moving", "goto"].includes(movement)) return "In movimento";
-  if (metrics.mount_tracking?.value === true) return "In inseguimento";
+  if (["slew", "slewing", "move", "moving", "goto"].includes(movement)) return tr("In movimento");
+  if (metrics.mount_tracking?.value === true) return tr("In inseguimento");
   if (metrics.mount_home?.value === true && movement === "none") return "Home";
-  return movement === "none" ? "Ferma" : "Collegata";
+  return movement === "none" ? tr("Ferma") : tr("Collegata");
 }
 
 function renderGuide(guide) {
@@ -207,7 +262,7 @@ function renderGuide(guide) {
     const value = guide?.[key];
     field(id).textContent = Number.isFinite(value) ? number.format(value) : "—";
   }
-  const directions = { North: "Nord", South: "Sud", East: "Est", West: "Ovest" };
+  const directions = { North: tr("Nord"), South: tr("Sud"), East: tr("Est"), West: tr("Ovest") };
   for (const axis of ["ra", "dec"]) {
     const duration = guide?.[axis + "_duration_ms"];
     const direction = directions[guide?.[axis + "_direction"]];
@@ -218,16 +273,16 @@ function renderGuide(guide) {
   const badge = field("guide-time");
   badge.hidden = !Number.isFinite(guide?.at);
   if (badge.hidden) {
-    note.textContent = "In attesa di campioni di guida.";
+    note.textContent = tr("In attesa di campioni di guida.");
     return;
   }
   setAgeBadge(badge, guide.at);
   const details = [];
   if (guide.dither) details.push("Dithering");
-  if (guide.settle) details.push("Assestamento");
-  if (guide.rms_samples === 1) details.push("RMS su 1 campione");
-  if (guide.rms_samples > 1) details.push("RMS su " + number.format(guide.rms_samples) + " campioni");
-  details.push("Unità di errore e RMS da confermare");
+  if (guide.settle) details.push(tr("Assestamento"));
+  if (guide.rms_samples === 1) details.push(tr("RMS su 1 campione"));
+  if (guide.rms_samples > 1) details.push(tr("RMS su ") + number.format(guide.rms_samples) + tr(" campioni"));
+  details.push(tr("Unità di errore e RMS da confermare"));
   note.textContent = details.join(" · ");
 }
 
@@ -238,18 +293,18 @@ function renderPowerControl(control) {
     button.disabled = !available || control.state !== "online" || powerRequestPending;
   }
   const stateText = {
-    online: "Simulazione · ASIAIR acceso",
-    restarting: "Simulazione · Riavvio in corso",
-    off: "Simulazione · ASIAIR spento",
+    online: tr("Simulazione · ASIAIR acceso"),
+    restarting: tr("Simulazione · Riavvio in corso"),
+    off: tr("Simulazione · ASIAIR spento"),
   };
-  field("power-control-state").textContent = available ? stateText[control.state] ?? "Simulazione" :
-    "Comandi solo in simulazione. Per spegnere o riavviare l’ASIAIR usa l’app ufficiale.";
+  field("power-control-state").textContent = available ? stateText[control.state] ?? tr("Simulazione") :
+    tr("Comandi solo in simulazione. Per spegnere o riavviare l’ASIAIR usa l’app ufficiale.");
 }
 
 async function requestSimulatedPower(action) {
   const prompts = {
-    shutdown: "Spegnere l’ASIAIR simulato?",
-    restart: "Riavviare l’ASIAIR simulato?",
+    shutdown: tr("Spegnere l’ASIAIR simulato?"),
+    restart: tr("Riavviare l’ASIAIR simulato?"),
   };
   if (!Object.hasOwn(prompts, action) || powerRequestPending || !powerControl?.available || powerControl.state !== "online" ||
       !window.confirm(prompts[action])) return;
@@ -261,7 +316,7 @@ async function requestSimulatedPower(action) {
     const response = await fetch("/api/simulation/power/" + action, { method: "POST" });
     const data = await response.json();
     if (data.power_control) renderPowerControl(data.power_control);
-    if (!response.ok) throw new Error(data.error ?? "Comando non riuscito.");
+    if (!response.ok) throw new Error(translatedError(data.error) ?? tr("Comando non riuscito."));
   } catch (failure) {
     error.textContent = failure.message;
     error.hidden = false;
@@ -275,12 +330,13 @@ async function requestSimulatedPower(action) {
 function renderTelemetry(data) {
   const metrics = data.metrics ?? {};
   renderGuide(data.guide);
+  renderGuideImage(data);
   if (!powerRequestPending) renderPowerControl(data.power_control);
   const mountNotReported = data.mount_status === "not_reported";
   for (const [id, key, unit] of [
     ["camera-c", "camera_c", "°C"], ["cooler", "cooler_pct", "%"],
     ["volts", "input_voltage_v", "V"], ["amps", "input_current_a", "A"], ["watts", "power_w", "W"],
-    ["controller-c", "controller_c", "°C"], ["eaf-c", "eaf_c", "°C"], ["eaf-position", "eaf_position", "passi"],
+    ["controller-c", "controller_c", "°C"], ["eaf-c", "eaf_c", "°C"], ["eaf-position", "eaf_position", tr("passi")],
     ["guide-gain", "guide_gain", ""], ["guide-bin", "guide_bin", ""],
     ["guide-name", "guide_name", ""], ["guide-state", "guide_state", ""],
     ["guide-exposure", "guide_exposure_ms", "ms"], ["guide-pixel-size", "guide_pixel_um", "µm"],
@@ -297,7 +353,7 @@ function renderTelemetry(data) {
     ["camera-name", "camera_name", ""], ["camera-gain-setting", "camera_gain", ""],
     ["camera-exposure-setting", "camera_exposure_s", "s"], ["camera-bin", "camera_bin", ""],
     ["camera-target", "camera_target_c", "°C"], ["camera-focal-length", "focal_length_mm", "mm"],
-    ["eaf-limit", "eaf_limit", "passi"], ["dither-enabled", "dither_enabled", ""],
+    ["eaf-limit", "eaf_limit", tr("passi")], ["dither-enabled", "dither_enabled", ""],
     ["dither-interval", "dither_interval", ""], ["dither-settle", "dither_settle", "″"],
     ["storage-free", "storage_free_mb", "MB"], ["storage-total", "storage_total_mb", "MB"],
     ["main-temperature", "camera_c", "°C"], ["main-cooler", "cooler_pct", "%"],
@@ -317,28 +373,29 @@ function renderTelemetry(data) {
     field(id).closest("[data-protected-read]")?.dataset.availability === "unavailable");
   const eafNote = field("eaf-note");
   eafNote.textContent = data.eaf_status === "closed" && !metrics.eaf_c && !metrics.eaf_position ?
-    "Il canale di lettura segnala EAF chiuso." : missingLive("eaf-c", "eaf-position") ?
-    "EAF senza dati recenti. Controlla il pannello EAF nell’app ASIAIR." : "";
+    tr("Il canale di lettura segnala EAF chiuso.") : missingLive("eaf-c", "eaf-position") ?
+    (data.passive_enabled ? tr("EAF senza dati recenti. Controlla il pannello EAF nell’app ASIAIR.") :
+      tr("Senza dati EAF recenti.")) : "";
   eafNote.hidden = !eafNote.textContent;
   const powerFlags = ["is_undervolt", "is_over_current", "is_overtemp"];
   const activeFlags = powerFlags.filter((key) => metrics[key]?.value === true && Date.now() / 1000 - metrics[key].at < 180);
   const powerNote = field("power-note");
   powerNote.dataset.alert = String(activeFlags.length > 0);
   const powerCapture = ["relay_live", "relay_capture"].includes(metrics.power_w?.source);
-  field("watts-label").textContent = powerCapture ? "Potenza stimata" : "Potenza totale";
+  field("watts-label").textContent = powerCapture ? tr("Potenza stimata") : tr("Potenza totale");
   const noElectricalData = !["input_voltage_v", "input_current_a", "power_w"].some((key) => metrics[key]);
   powerNote.textContent = [
-    missingLive("volts", "amps") ? "Per volt e ampere lascia aperto Alimentazione nell’app ASIAIR via AIRbridge." :
-      noElectricalData ? "Tensione, corrente e potenza non ricevute su questa connessione." : "",
+    missingLive("volts", "amps") && data.passive_enabled ? tr("Per volt e ampere lascia aperto Alimentazione nell’app ASIAIR via AIRbridge.") :
+      noElectricalData ? tr("Tensione, corrente e potenza non ricevute su questa connessione.") : "",
     ...activeFlags.map((key) => eventStates[key]),
   ].filter(Boolean).join(" · ");
   powerNote.hidden = !powerNote.textContent;
   const trackMode = metrics.mount_tracking_mode?.value;
-  const trackNames = { Sidereal: "Siderale", Solar: "Solare", Lunar: "Lunare" };
+  const trackNames = { Sidereal: tr("Siderale"), Solar: tr("Solare"), Lunar: tr("Lunare") };
   field("main-mount-status").textContent = mountStatusText(data.mount_status, metrics);
   field("mount-tracking").textContent = data.mount_status !== "ok" ? "—" :
-    metrics.mount_tracking?.value === true ? (trackNames[trackMode] ?? trackMode ?? "Attivo") :
-    metrics.mount_tracking?.value === false ? "Disattivato" : "—";
+    metrics.mount_tracking?.value === true ? (trackNames[trackMode] ?? trackMode ?? tr("Attivo")) :
+    metrics.mount_tracking?.value === false ? tr("Disattivato") : "—";
   showMetric("mount-volts", data.mount_status === "ok" ? metrics : {}, "mount_voltage_v", "V");
   showMetric("mount-model", metrics, "mount_model", "");
   const mountMetrics = data.mount_status === "ok" ? metrics : {};
@@ -354,7 +411,7 @@ function renderTelemetry(data) {
   showMetric("mount-sidereal-time", mountMetrics, "sidereal_time_hours", "");
   showMetric("main-altitude", mountNotReported ? {} : metrics, "mount_alt_deg", "°");
   field("coordinates").textContent = !mountNotReported && (ra || dec) ?
-    "RA " + coordinate(ra?.value, true) + " · Dec " + coordinate(dec?.value, false) : "Coordinate non disponibili";
+    "RA " + coordinate(ra?.value, true) + " · Dec " + coordinate(dec?.value, false) : tr("Coordinate non disponibili");
   field("horizontal").textContent = !mountNotReported && (metrics.mount_alt_deg || metrics.az_deg) ?
     "Alt " + metricText(metrics, "mount_alt_deg", "°") + " · Az " + metricText(metrics, "az_deg", "°") : "";
   const now = Date.now() / 1000;
@@ -362,34 +419,62 @@ function renderTelemetry(data) {
   renderExposureCountdown(now);
   const flip = metrics.flip_seconds;
   const flipLeft = Number.isFinite(flip?.value) ? flip.value - (now - flip.at) : null;
-  field("flip").textContent = flipLeft > 0 ? "Tra " + duration(flipLeft) :
-    metrics.flip_state ? (eventStates[metrics.flip_state.value] ?? metrics.flip_state.value) : "Conto alla rovescia non disponibile";
+  field("flip").textContent = flipLeft > 0 ? tr("Tra ") + duration(flipLeft) :
+    metrics.flip_state ? (eventStates[metrics.flip_state.value] ?? metrics.flip_state.value) : tr("Conto alla rovescia non disponibile");
   const transit = metrics.transit_seconds;
   const untilTransit = Number.isFinite(transit?.value) ? transit.value - (now - transit.at) : null;
   field("transit").textContent = !mountNotReported && untilTransit !== null && now - transit.at < 180 ?
-    "Transito stimato " + (untilTransit > 0 ? "tra " + duration(untilTransit) : duration(untilTransit) + " fa") : "";
+    tr("Transito stimato ") + (untilTransit > 0 ? tr("tra ") + duration(untilTransit) : duration(untilTransit) + tr(" fa")) : "";
 
   const preview = data.preview;
   const image = field("last-image");
   const imageMessage = field("image-message");
-  if (preview && currentImage !== preview.at) {
-    currentImage = preview.at;
-    image.src = "/api/last-image?t=" + encodeURIComponent(preview.at);
+  if (preview && currentImage !== preview.received_at) {
+    currentImage = preview.received_at;
+    const estimate = field("star-estimate");
+    estimate.hidden = true;
+    image.onload = () => {
+      const scale = [image.naturalWidth, image.naturalHeight, preview.mime ?? "4801"].join("/");
+      if (previewScale !== scale) estimatedHfd.length = 0;
+      previewScale = scale;
+      const stars = measurePreview(image);
+      estimate.hidden = false;
+      estimate.textContent = stars ? tr("HFD stimato ") + number.format(stars.hfd) + tr(" px anteprima · ") +
+        stars.count + tr(" stelle nel campione") : tr("HFD non stimabile su questa anteprima");
+      if (stars) {
+        estimatedHfd.push([preview.at, stars.hfd]);
+        if (estimatedHfd.length > 1440) estimatedHfd.shift();
+      }
+      renderChart();
+    };
+    image.onerror = () => {
+      image.hidden = true;
+      estimate.hidden = false;
+      estimate.textContent = tr("Impossibile visualizzare l’anteprima");
+    };
+    image.src = "/api/last-image?t=" + encodeURIComponent(currentImage);
     image.hidden = false;
+  } else if (!preview) {
+    currentImage = undefined;
+    image.hidden = field("star-estimate").hidden = true;
   }
   imageMessage.hidden = Boolean(preview);
-  imageMessage.textContent = data.preview_status === "unavailable" ? "Il canale immagini non ha restituito un’anteprima JPEG." :
-    data.last_image ? "Frame salvato. Anteprima in attesa." : "In attesa della prossima anteprima.";
+  imageMessage.textContent = data.preview_status === "unavailable" ? tr("Nessuna anteprima leggibile ricevuta.") :
+    data.last_image ? tr("Frame salvato. Anteprima in attesa.") : tr("In attesa della prossima anteprima.");
   const imageTime = field("image-time");
   imageTime.hidden = !Number.isFinite(preview?.received_at);
   if (!imageTime.hidden) {
     setAgeBadge(imageTime, preview.received_at);
-    imageTime.title = "Ricevuta " + instant.format(new Date(preview.received_at * 1000));
+    imageTime.title = tr("Ricevuta ") + instant.format(new Date(preview.received_at * 1000));
   }
-  field("image-name").textContent = preview ? preview.filename +
-    (data.preview_status === "unavailable" ? " · Anteprima precedente" : "") : data.last_image?.filename ?? "";
+  field("image-name").textContent = preview ? tr(preview.filename) +
+    (data.preview_status === "unavailable" ? tr(" · Anteprima precedente") : "") : data.last_image?.filename ?? "";
 
   const events = data.log ?? [];
+  const lastFocus = events.find(row => row.event === "AutoFocus" && Number.isFinite(row.at));
+  field("af-event").hidden = !lastFocus;
+  if (lastFocus) field("af-event").textContent = [tr("Ultimo evento autofocus"),
+    instant.format(new Date(lastFocus.at * 1000)), eventStates[lastFocus.state] ?? lastFocus.state].filter(Boolean).join(" · ");
   field("empty-events").hidden = events.length !== 0;
   const list = field("event-log");
   const revision = JSON.stringify(events);
@@ -439,12 +524,13 @@ function renderChart() {
   const innerHeight = height - 38;
   const x = (stamp) => 29 + innerWidth * (stamp - start) / (end - start);
   const specs = [
-    ["star_hfd_px", "Dimensione stellare", "px HFD", "#f7ba70"],
-    ["eaf_c", "Temperatura EAF", "°C", "#65dfc5"],
-    ["alt_deg", "Altezza puntata", "°", "#dfa3f9", [-10, 90]],
+    ["star_hfd_px", tr("HFD ASIAIR"), "px", "#f7ba70"],
+    ["estimated", tr("HFD stimato"), tr("px anteprima"), "#78baff"],
+    ["eaf_c", tr("Temperatura EAF"), "°C", "#65dfc5"],
+    ["alt_deg", tr("Altezza puntata"), "°", "#dfa3f9", [-10, 90]],
   ];
   visibleSeries = specs.map(([key, name, unit, color, range]) => {
-    const samples = (history[key] ?? []).filter(([stamp, value]) => stamp >= start && stamp <= end && Number.isFinite(value));
+    const samples = (key === "estimated" ? estimatedHfd : history[key] ?? []).filter(([stamp, value]) => stamp >= start && stamp <= end && Number.isFinite(value));
     return { name, unit, color, samples, range };
   });
   ctx.font = "12px system-ui";
@@ -487,7 +573,7 @@ function renderChart() {
     dot.className = "legend-dot";
     dot.style.backgroundColor = color;
     const text = document.createElement("span");
-    text.textContent = name + " · " + (samples.length ? number.format(samples.at(-1)[1]) + " " + unit : "nessun dato");
+    text.textContent = name + " · " + (samples.length ? number.format(samples.at(-1)[1]) + " " + unit : tr("nessun dato"));
     item.append(dot, text);
     return item;
   }));
@@ -502,21 +588,21 @@ function setConnectionLabel(label, tone) {
 function renderConnection(data) {
   const link = data.connection ?? {};
   const labels = {
-    online: ["ASIAIR collegato", "online"],
-    checking: ["In attesa di risposta", "checking"],
-    connecting: ["Connessione in corso", "checking"],
-    reconnecting: ["In riconnessione", "offline"],
-    ready: ["Lettura manuale", "neutral"],
-    ok: ["Lettura riuscita", "online"],
-    authentication_required: ["ASIAIR raggiungibile", "checking"],
-    unavailable: ["ASIAIR non raggiungibile", "offline"],
+    online: [tr("ASIAIR collegato"), "online"],
+    checking: [tr("In attesa di risposta"), "checking"],
+    connecting: [tr("Connessione in corso"), "checking"],
+    reconnecting: [tr("In riconnessione"), "offline"],
+    ready: [tr("Lettura manuale"), "neutral"],
+    ok: [tr("Lettura riuscita"), "online"],
+    authentication_required: [tr("ASIAIR raggiungibile"), "checking"],
+    unavailable: [tr("ASIAIR non raggiungibile"), "offline"],
   };
-  const recorded = {simulation: ["Simulazione", "neutral"], capture: ["Cattura salvata", "neutral"]};
-  setConnectionLabel(...(recorded[data.mode] ?? labels[link.state] ?? ["Verifica collegamento", "checking"]));
+  const recorded = {simulation: [tr("Simulazione"), "neutral"], capture: [tr("Cattura salvata"), "neutral"]};
+  setConnectionLabel(...(recorded[data.mode] ?? labels[link.state] ?? [tr("Verifica collegamento"), "checking"]));
   for (const [id, label, value] of [
-    ["device-address", "IP ASIAIR", link.asiair_ip],
+    ["device-address", tr("IP ASIAIR"), link.asiair_ip],
     ["relay-address", "AIRbridge", link.relay_ip],
-    ["last-reply", "Ultima risposta", Number.isFinite(link.last_reply_at) ? clockTime.format(new Date(link.last_reply_at * 1000)) : ""],
+    ["last-reply", tr("Ultima risposta"), Number.isFinite(link.last_reply_at) ? clockTime.format(new Date(link.last_reply_at * 1000)) : ""],
   ]) {
     const node = field(id);
     node.textContent = value ? label + " " + value : "";
@@ -534,32 +620,32 @@ function render(data) {
   const progress = hasProgress ? Math.min(100, Math.round(100 * completed / total)) : null;
   const notice = field("notice");
   renderConnection(data);
-  field("refresh-label").textContent = mode === "device" ? "Leggi stato" : "Aggiorna";
+  field("refresh-label").textContent = mode === "device" ? tr("Leggi stato") : tr("Aggiorna");
   notice.textContent = notices[data.status] ?? "";
   notice.hidden = !notice.textContent;
   const awaitingSequence = mode === "live" && data.status === "waiting_for_events";
-  field("target").textContent = session.target ?? (awaitingSequence ? "In attesa della sequenza" : "Non disponibile");
+  field("target").textContent = session.target ?? (awaitingSequence ? tr("In attesa della sequenza") : tr("Non disponibile"));
   field("plan").textContent = session.plan ?? "";
   const stateLabel = mode === "live" && session.state === "complete" ?
-    "Ultimo evento: esposizione completata" : captureStates[session.state];
+    tr("Ultimo evento: esposizione completata") : captureStates[session.state];
   const captureState = field("capture-state");
   captureState.textContent = stateLabel ?? session.state ??
-    (session.working === true ? "Acquisizione in corso" : session.working === false ? "Inattiva" : "");
+    (session.working === true ? tr("Acquisizione in corso") : session.working === false ? tr("Inattiva") : "");
   captureState.hidden = !captureState.textContent;
   field("progress").value = progress ?? 0;
   field("progress").hidden = !hasProgress;
   field("percentage").parentElement.hidden = !hasProgress;
   field("percentage").textContent = hasProgress ? number.format(progress) + "%" : "";
   field("frames").textContent = hasProgress ?
-    number.format(completed) + " di " + number.format(total) + " frame" :
-    (awaitingSequence ? "Target e avanzamento compaiono al prossimo evento di sequenza." : "");
+    number.format(completed) + tr(" di ") + number.format(total) + tr(" frame") :
+    (awaitingSequence ? tr("Target e avanzamento compaiono al prossimo evento di sequenza.") : "");
   field("remaining").textContent = hasProgress ? number.format(Math.max(0, total - completed)) : "—";
   field("exposure").textContent = Number.isFinite(session.exposure_seconds) ?
     number.format(session.exposure_seconds) + " s" : "—";
   field("gain").textContent = Number.isFinite(session.gain) ? number.format(session.gain) : "—";
   const observed = data.observed_at ? new Date(data.observed_at) : null;
   field("updated").textContent = observed && Number.isFinite(observed.getTime()) ?
-    (mode === "capture" ? "Cattura del " : mode === "live" ? "Ultimo evento " : "Ultima lettura ") + instant.format(observed) :
+    (mode === "capture" ? tr("Cattura del ") : mode === "live" ? tr("Ultimo evento ") : tr("Ultima lettura ")) + instant.format(observed) :
     "";
   renderTelemetry(data);
 }
@@ -571,12 +657,12 @@ async function update(manual = false) {
   try {
     const request = manual && mode === "device" ? ["/api/read", { method: "POST" }] : ["/api/status"];
     const response = await fetch(...request);
-    if (!response.ok) throw new Error("Dashboard non raggiungibile");
+    if (!response.ok) throw new Error(tr("Dashboard non raggiungibile"));
     render(await response.json());
   } catch {
-    setConnectionLabel("Monitor non raggiungibile", "offline");
+    setConnectionLabel(tr("Monitor non raggiungibile"), "offline");
     const notice = field("notice");
-    notice.textContent = "Impossibile aggiornare la dashboard.";
+    notice.textContent = tr("Impossibile aggiornare la dashboard.");
     notice.hidden = false;
   } finally {
     fetching = false;
@@ -714,13 +800,13 @@ canvas.addEventListener("pointermove", (event) => {
     const latest = samples.findLast(([stamp]) => stamp <= at);
     return latest && at - latest[0] <= 180 ? [name + " " + number.format(latest[1]) + " " + unit] : [];
   });
-  field("chart-cursor").textContent = times.format(new Date(at * 1000)) + " · " + (values.join("  ·  ") || "Nessun campione vicino");
+  field("chart-cursor").textContent = times.format(new Date(at * 1000)) + " · " + (values.join("  ·  ") || tr("Nessun campione vicino"));
 });
 canvas.addEventListener("pointerleave", () => { field("chart-cursor").textContent = ""; });
 field("last-image").addEventListener("error", () => {
   field("last-image").hidden = true;
   field("image-message").hidden = false;
-  field("image-message").textContent = "Impossibile visualizzare l’anteprima.";
+  field("image-message").textContent = tr("Impossibile visualizzare l’anteprima.");
 });
 update();
 window.setInterval(() => {
@@ -733,3 +819,120 @@ window.setInterval(() => {
   if (document.hidden) return;
   if (!mode || mode === "simulation" || mode === "live") update();
 }, 2000);
+
+let focusCycles = [];
+let focusRevision = 0;
+const focusSelector = field("af-cycle");
+const focusPlot = field("af-plot");
+
+function drawFocus() {
+  const run = focusCycles[focusSelector.selectedIndex];
+  const w = focusPlot.clientWidth, h = focusPlot.clientHeight;
+  if (!run?.points.length || !w || !h) return;
+  const ratio = window.devicePixelRatio || 1;
+  focusPlot.width = w * ratio;
+  focusPlot.height = h * ratio;
+  const ctx = focusPlot.getContext("2d");
+  ctx.scale(ratio, ratio);
+  const pts = run.points;
+  const xs = pts.map(p => p.pos), ys = pts.map(p => p.value);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const lo = Math.min(...ys), hi = Math.max(...ys);
+  const x = p => left === right ? w/2 : 48 + (p.pos-left)/(right-left)*(w-76);
+  const y = p => lo === hi ? h/2 : 16 + (hi-p.value)/(hi-lo)*(h-50);
+  ctx.font = "11px system-ui";
+  ctx.fillStyle = "#b4c5d4";
+  ctx.textAlign = "right";
+  for (const fraction of hi === lo ? [.5] : [0, .5, 1]) {
+    const row = 16 + fraction*(h-50);
+    ctx.strokeStyle = "#273a48";
+    ctx.beginPath(); ctx.moveTo(44,row); ctx.lineTo(w-15,row); ctx.stroke();
+    ctx.fillText(number.format(hi - fraction*(hi-lo)), 39, row+4, 36);
+  }
+  ctx.textAlign = "center";
+  ctx.fillText(String(left), x({pos:left}), h-12);
+  if (right !== left) ctx.fillText(String(right), x({pos:right}), h-12);
+  if (right !== left && w > 210) ctx.fillText(tr("Passi EAF"), (w+20)/2, h-12);
+  for (const [phase,color] of [["Ricerca","#8997aa"],["Curva","#63caff"],["Verifica","#f5b761"]]) {
+    const series = pts.filter(p => p.phase === phase);
+    ctx.fillStyle = ctx.strokeStyle = color;
+    ctx.lineWidth = 1.6;
+    if (phase !== "Ricerca") {
+      ctx.beginPath();
+      for (const p of series) ctx.lineTo(x(p),y(p));
+      ctx.stroke();
+    }
+    for (const p of series) {
+      ctx.beginPath(); ctx.arc(x(p),y(p),3,0,Math.PI*2); ctx.fill();
+    }
+  }
+  const best = focusBest(run);
+  if (best) {
+    ctx.strokeStyle = "#83dcc7";
+    ctx.beginPath(); ctx.arc(x(best),y(best),6,0,Math.PI*2); ctx.stroke();
+  }
+}
+
+function showFocus() {
+  const run = focusCycles[focusSelector.selectedIndex];
+  run.points.sort((a,b) => a.pos-b.pos);
+  const best = focusBest(run);
+  const label = point => number.format(point.value) + (run.unit ? " " + run.unit : "");
+  field("af-best").textContent = best ? tr("Miglior campione · EAF ") + best.pos + " · " +
+    tr(run.metric) + " " + label(best) : tr("Campioni insufficienti per il confronto");
+  focusPlot.hidden = field("af-values").hidden = !run.points.length;
+  const info = [run.points.length + tr(" misure"), run.skipped + tr(" escluse")];
+  if (run.points.some(p=>p.phase==="Ricerca")) info.push(tr("Ricerca in grigio"));
+  if (run.points.some(p=>p.phase==="Curva")) info.push(tr("Curva in azzurro"));
+  if (run.points.some(p=>p.phase==="Verifica")) info.push(tr("Verifica in arancio"));
+  field("af-caption").textContent = info.join(" · ");
+  field("af-rows").replaceChildren(...run.points.map(point => {
+    const row = document.createElement("tr");
+    if (point === best) row.className = "best";
+    for (const text of [point.pos, label(point), tr(point.phase)]) row.insertCell().textContent = text;
+    return row;
+  }));
+  drawFocus();
+}
+
+function clearFocus() {
+  focusRevision++;
+  focusCycles = [];
+  field("af-result").hidden = field("af-clear").hidden = true;
+  field("af-message").textContent = "";
+  field("af-rows").replaceChildren();
+  focusSelector.replaceChildren();
+  field("af-best").textContent = field("af-caption").textContent = "";
+  focusPlot.width = 0;
+}
+
+field("af-open").addEventListener("click", () => field("af-files").click());
+field("af-clear").addEventListener("click", clearFocus);
+focusSelector.addEventListener("change", showFocus);
+new ResizeObserver(drawFocus).observe(focusPlot);
+field("af-files").addEventListener("change", async event => {
+  const files = Array.from(event.target.files);
+  event.target.value = "";
+  if (!files.length) return;
+  clearFocus();
+  const revision = focusRevision;
+  try {
+    if (files.length > 500 || files.reduce((total,file)=>total+file.size,0) > 8*1024*1024)
+      throw Error(tr("Limite di 500 file e 8 MB complessivi."));
+    const json = files.every(file => /^step\d+\.json$/i.test(file.name));
+    if (!json && (files.length !== 1 || !/\.(txt|log)$/i.test(files[0].name)))
+      throw Error(tr("Apri un registro oppure i soli file stepNN.json di un ciclo."));
+    const texts = await Promise.all(files.map(file => file.text()));
+    if (revision !== focusRevision) return;
+    focusCycles = json ? focusSteps(texts.map(text => JSON.parse(text))) : focusLog(texts[0]);
+    focusSelector.replaceChildren(...focusCycles.map((run,i) =>
+      new Option(run.label.replace(/^Ciclo /, tr("Ciclo ")) + " · " + tr(run.status), String(i))));
+    field("af-result").hidden = field("af-clear").hidden = false;
+    field("af-message").textContent = tr("Archivio locale · ") + (json ? "air-control" : "ASIAIR");
+    showFocus();
+  } catch (e) {
+    if (revision !== focusRevision) return;
+    clearFocus();
+    field("af-message").textContent = e instanceof SyntaxError ? tr("JSON non valido.") : tr(e.message);
+  }
+});

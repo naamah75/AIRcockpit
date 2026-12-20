@@ -1,14 +1,18 @@
 # AIRcockpit
 
-AIRcockpit is a self-hosted dashboard for monitoring ZWO ASIAIR imaging sessions and preparing capture plans on a local network. The interface is in Italian. The project is under development and has been tested with an ASIAIR Mini running 3.1 (15.71) in Station Mode through [AIRbridge](https://github.com/naamah75/AIRbridge).
+**AIRcockpit is a standalone dashboard for ZWO ASIAIR.** Connect your computer directly to the ASIAIR Wi-Fi network or use its reachable address on your local network. You can monitor an imaging session, review previews and prepare capture plans without a Raspberry Pi or AIRbridge.
 
-## What works without the ASIAIR app?
+The interface follows the browser’s preferred language. Italian locales use Italian. All other locales use English. Dates and numbers follow the browser locale. Each visitor can use a different language on the same server.
+
+[AIRbridge](https://github.com/naamah75/AIRbridge) is an optional gateway for network routing and additional passive telemetry. The Python package in this repository is named `airbridge` for compatibility. Everything needed for direct monitoring is included here.
+
+## Direct connection or optional gateway
 
 AIRcockpit monitors physical devices in **read-only mode**. Development of features requiring an authentication challenge is on hold. Open **Info** in the dashboard for the in-app guide.
 
 | Setup | Available features |
 | --- | --- |
-| Official app closed | Spontaneous events, available mount and guiding data on TCP 4400, and local planning. |
+| Direct connection, official app closed | Spontaneous events, available mount and guiding data on TCP 4400, previews when available, and local planning. |
 | Official app open on your phone or tablet | [Enable passive telemetry](#optional-passive-telemetry) and connect to ASIAIR through AIRbridge. Keep the relevant panel in the foreground. Connecting directly to ASIAIR Wi-Fi bypasses the gateway. |
 | App in the background or showing another panel | Some readings can stop. Check each age badge. After one minute, protected fields turn grey and keep the last value. The connection light alone cannot confirm fresh measurements. |
 
@@ -26,15 +30,17 @@ python -m airbridge.dashboard --web-port 3002
 
 Open [the local simulator](http://127.0.0.1:3002/). Simulation uses synthetic data and runs on loopback. Shutdown and restart are simulation controls only. Physical ASIAIR monitoring is read-only.
 
-## Live monitoring
+## Live monitoring directly from ASIAIR
 
-For a local browser, replace GATEWAY_IP with the private LAN address of the AIRbridge gateway.
+For a local browser, replace ASIAIR_IP with the device address shown in the ASIAIR app or your router. The computer running AIRcockpit must be able to reach it. Run the following command instead of the simulator.
 
 ```sh
-python -m airbridge.dashboard --events GATEWAY_IP --web-port 3002 --timeout 20
+python -m airbridge.dashboard --events ASIAIR_IP --web-port 3002 --timeout 20
 ```
 
-**Sessione** offers a classic tabbed layout and an **Acquisizione** layout with a preview and six device panels. Select a device icon to focus on its readings. Select it again for the full overview. **Info** explains the age badges and refresh behavior. Preview availability depends on the frame service and connection quality.
+Open [AIRcockpit](http://127.0.0.1:3002/). **Settings** shows the configured connection. **Session** offers Classic and Acquisition layouts. Select a device icon to focus on its readings and select it again for the full overview. **Info** explains the age badges and refresh behavior. Preview availability depends on the frame service and connection quality.
+
+**EAF → Autofocus curve** reads ASIAIR text logs or the stepNN.json files of one air-control sweep locally in the browser. The preview HFD estimate and guide chart use separate sources. Optional native previews on TCP 4800 and guide previews on TCP 4500 are experimental and off by default. Enable them individually with `AIRCOCKPIT_NATIVE_PREVIEW=1` or `AIRCOCKPIT_GUIDE_PREVIEW=1` in the process environment or Compose .env file. Guide previews require active guiding and access to TCP 4500.
 
 ## Docker Compose on Linux
 
@@ -46,13 +52,12 @@ sudo install -d -m 0700 -o 65532 -g 65532 settings
 docker pull python:3.13-slim
 ```
 
-Create a local `.env` in the project root. Replace the example addresses with your gateway LAN IP, dashboard server IP with its LAN prefix, and the Mini's IP on the gateway hotspot.
+Create a local `.env` in the project root. In this direct example the ASIAIR address is 192.168.50.20 and the dashboard computer is 192.168.50.30. Replace both with your own addresses and subnet prefix.
 
 ```dotenv
-AIRBRIDGE_EVENT_HOST=192.168.50.20
+AIRCOCKPIT_HOST=192.168.50.20
 AIRBRIDGE_LAN_ADDRESS=192.168.50.30/24
 AIRBRIDGE_WEB_PORT=3002
-AIRCOCKPIT_ASIAIR_ADDRESS=192.168.80.10
 ```
 
 ```sh
@@ -64,13 +69,19 @@ Open the dashboard using the server LAN IP and port 3002. The Compose service ex
 
 ## Optional passive telemetry
 
+Skip this section for a direct connection. For a gateway connection, set `AIRCOCKPIT_HOST` to the gateway address and `AIRCOCKPIT_ASIAIR_ADDRESS` to the distinct ASIAIR address behind it. Compose then checks the gateway feed on port 8091. Set `AIRCOCKPIT_AUTO_RELAY=0` for routing alone. Existing installations can keep `AIRBRIDGE_EVENT_HOST` as a fallback for `AIRCOCKPIT_HOST`.
+
 On the Raspberry Pi running AIRbridge, install tcpdump and clone this repository. From the AIRcockpit checkout run the following command using the gateway LAN address, the dashboard host LAN address and the ASIAIR hotspot address, in that order.
 
 ```sh
 sudo bash deploy/enable-live-telemetry.sh GATEWAY_IP DASHBOARD_IP ASIAIR_IP
 ```
 
-The service extracts selected readings from replies crossing the gateway and serves them to the designated dashboard host on port 8091. Compose enables the consumer on the dashboard. For a Python deployment add `--relay-telemetry-port 8091` to the live command. Your phone or tablet must reach ASIAIR through the gateway for the relay to see its replies.
+The service extracts selected readings from replies crossing the gateway and serves them to the designated dashboard host on port 8091. Your phone or tablet must reach ASIAIR through the gateway for the relay to see its replies. For a Python deployment use the following command.
+
+```sh
+python -m airbridge.dashboard --events GATEWAY_IP --asiair-address ASIAIR_IP --relay-telemetry-port 8091 --web-port 3002
+```
 
 ### When readings refresh in AIRcockpit
 
@@ -88,7 +99,7 @@ For continuous voltage and current readings on this setup, keep the Power panel 
 
 This observation was read-only. The separate AIRcockpit connection still received an authentication challenge while the tablet was connected.
 
-## Pianificazione and settings
+## Planning and settings
 
 - Import Telescopius CSV files, use the **Send to → Custom URL** template from Pianificazione, or paste text from **Plan → Share** in the ASIAIR app. Check the coordinate epoch and RA units before adding targets.
 - Add exposures, frame counts, filters, gain and binning. Download your draft as JSON and reopen it later. The dashboard keeps drafts local. Upload to a physical Mini and Telescope Network access remain pending supported authentication.
@@ -102,10 +113,13 @@ Use the local settings page on the Windows PC to save the key. It is passed to t
 
 ## Verification
 
-Run the loopback and simulator tests from the project root.
+Run the loopback and simulator tests from the project root. Node.js is only needed for the browser logic tests.
 
 ```sh
 python -m unittest discover -s tests -v
+node tests/locale.js
+node tests/stars.js
+node tests/focus.js
 ```
 
 ## License

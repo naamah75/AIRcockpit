@@ -6,6 +6,7 @@
   <title>Impostazioni · AIRcockpit</title>
   <link rel="icon" href="/status-assets/asiair-favicon.png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/i18n.js" defer></script>
 </head>
 <body class="tools-page">
   <header class="topbar">
@@ -22,13 +23,19 @@
       <h2 id="connection-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-3 8 0M12 20h.1"/></svg>Connessione ASIAIR</h2>
       <div class="planner-fields">
         <label for="connection-mode">Percorso dei dati
-          <select id="connection-mode" aria-describedby="connection-mode-note">
-            <option value="airbridge-lan" selected>LAN via AIRbridge</option>
+          <select id="connection-mode" disabled aria-describedby="connection-mode-note">
+            <option value="checking" selected>Verifica collegamento</option>
+            <option value="direct">Collegamento diretto</option>
+            <option value="airbridge-lan">LAN via AIRbridge</option>
+            <option value="simulation">Simulazione locale</option>
+            <option value="capture">Cattura salvata</option>
+            <option value="unknown">Connessione non disponibile</option>
             <option value="telescope-network" disabled>Telescope Network · non disponibile</option>
           </select>
         </label>
       </div>
-      <p class="subtle" id="connection-mode-note">Monitoraggio in sola lettura. Per le misure aggiuntive usa l’app ASIAIR su smartphone o tablet. <a href="#info">Come ricevere i dati</a></p>
+      <p class="subtle" id="connection-mode-note">Connessione diretta alla rete dell’ASIAIR o tramite LAN. AIRbridge è opzionale e può fornire telemetria passiva aggiuntiva. <a href="#info">Come ricevere i dati</a></p>
+      <p class="subtle"><strong>Lingua</strong> · <span id="ui-language"></span></p>
     </section>
     <section class="section session planner-panel" aria-labelledby="api-title">
       <h2 id="api-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a5 5 0 1 1-1 9l-8 8H2v-4l8-8a5 5 0 0 1 4-5M16 8h.1"/></svg>Chiave API Telescopius</h2>
@@ -39,9 +46,16 @@
     <section id="info" aria-labelledby="info-title">
       <div class="heading"><h1 id="info-title">Info · Telemetria</h1></div>
       <article class="session planner-panel">
+        <h2>Immagini e guida</h2>
+        <p>In EAF → Curva di autofocus puoi leggere un registro ASIAIR oppure selezionare insieme i file stepNN.json di una scansione air-control. Il miglior campione è una misura storica. Le posizioni di ricerca sono escluse dal confronto. Nessun movimento viene inviato all’EAF.</p>
+        <p>Il grafico della guida mostra fino a 180 campioni RA e DEC in unità grezze. L’anteprima guida opzionale richiede una guida già attiva e il canale 4500 sul gateway.</p>
+        <p>L’HFD stimato indica il diametro che racchiude metà della luce stellare, in pixel dell’anteprima. Il browser usa la mediana di almeno tre stelle in un campione centrale. Confronta immagini alla stessa scala e con lo stesso contrasto. Ricaricando la pagina si perde lo storico delle stime.</p>
+      </article>
+      <article class="session planner-panel">
         <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Quando si aggiornano i dati?</h2>
         <p><strong>Senza app</strong> puoi seguire gli eventi spontanei dell’ASIAIR e le letture disponibili di montatura e guida. Puoi sempre preparare bozze locali.</p>
-        <p><strong>Con l’app ASIAIR</strong> collega lo smartphone o il tablet all’ASIAIR passando per AIRbridge. Attiva la telemetria passiva sul Raspberry e lascia in primo piano il pannello che ti interessa. Se ti colleghi direttamente al Wi-Fi dell’ASIAIR, le risposte non passano dal Raspberry.</p>
+        <p><strong>Solo con AIRbridge e telemetria passiva</strong></p>
+        <p>Collega lo smartphone o il tablet all’ASIAIR passando per AIRbridge. Attiva la telemetria passiva sul Raspberry e lascia in primo piano il pannello che ti interessa. Se ti colleghi direttamente al Wi-Fi dell’ASIAIR, le risposte non passano dal Raspberry.</p>
         <p>AIRcockpit mostra le misure che riceve. La sola apertura dell’app non garantisce che tutte le letture si aggiornino insieme.</p>
         <dl class="reading-guide">
           <div><dt>App in background</dt><dd>In due minuti nessuna nuova lettura di tensione e corrente. Sono arrivati due eventi del cooler.</dd></div>
@@ -52,8 +66,8 @@
       </article>
       <article class="session planner-panel section">
         <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>Come leggere gli indicatori</h2>
-        <p>Il LED verde indica che il Mini risponde. Il tempo in alto a destra su ogni misura indica quando è arrivato il campione. Dopo un minuto le letture protette diventano grigie e conservano l’ultimo valore.</p>
-        <p>AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.</p>
+        <p>Il LED verde indica che l’ASIAIR risponde. Il tempo in alto a destra su ogni misura indica quando è arrivato il campione. Dopo un minuto le letture protette diventano grigie e conservano l’ultimo valore.</p>
+        <p>Con la telemetria passiva attiva, AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.</p>
         <p><strong>Funzioni sospese.</strong> Quando l’ASIAIR richiede una verifica di autenticazione (challenge) sulla porta 4700, AIRcockpit si ferma. La sessione dell’app vale solo per quel dispositivo. Anche con l’app aperta, usa l’app ufficiale per leggere, modificare e inviare piani sull’ASIAIR, spegnerlo o riavviarlo.</p>
       </article>
     </section>

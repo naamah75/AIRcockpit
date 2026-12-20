@@ -1,4 +1,4 @@
-"""Local AIRbridge session dashboard with an explicit read-only device mode."""
+"""Standalone AIRcockpit session dashboard with optional gateway telemetry."""
 
 import argparse
 import asyncio
@@ -18,6 +18,7 @@ from .client import ASIAIRClient, AuthenticationRequired, ProtocolError, RemoteE
 from .live import listen
 from .planner import MAX_IMPORT_BYTES, import_csv, parse_asiair_share
 from .preview import Preview, image_path
+from .frames import GuidePreview
 from .telemetry import GUIDE_EVENTS, Telemetry, read_relay_snapshot
 from . import telescopius
 
@@ -30,9 +31,11 @@ SIMULATION_POWER_ENDPOINTS = {
     "/api/simulation/power/restart": "restarting",
 }
 FILES = {
+    "/i18n.js": (ASSETS / "i18n.js", "text/javascript; charset=utf-8"),
     "/": (ASSETS / "index.html", "text/html; charset=utf-8"),
     "/style.css": (ASSETS / "style.css", "text/css; charset=utf-8"),
     "/app.js": (ASSETS / "app.js", "text/javascript; charset=utf-8"),
+    "/stars.js": (ASSETS / "stars.js", "text/javascript; charset=utf-8"),
     "/planner": (ASSETS / "planner.html", "text/html; charset=utf-8"),
     "/planner.js": (ASSETS / "planner.js", "text/javascript; charset=utf-8"),
     "/settings": (ASSETS / "settings-link.html", "text/html; charset=utf-8"),
@@ -119,7 +122,8 @@ class Dashboard:
         self.simulation_ready_at: float | None = None
         self.latest = {"status": "ready", "observed_at": None, "session": {}}
         self.events = events
-        self.asiair_ip = asiair_ip or device
+        self.via_gateway = bool(events and (relay_telemetry_port or (asiair_ip and asiair_ip != events)))
+        self.asiair_ip = asiair_ip or device or (None if self.via_gateway else events)
         self.relay_telemetry = relay_telemetry
         self.relay_telemetry_port = relay_telemetry_port
         self.stream_seen: float | None = None
@@ -130,6 +134,7 @@ class Dashboard:
         self.stop_events = threading.Event()
         self.telemetry = Telemetry()
         self.preview = Preview()
+        self.guide_preview = GuidePreview()
         if events:
             self.latest["status"] = "connecting"
 
@@ -281,8 +286,12 @@ class Dashboard:
         with self.preview.lock:
             extra["preview"] = self.preview.image[1] if self.preview.image else None
             extra["preview_status"] = self.preview.status
+        with self.guide_preview.lock:
+            extra["guide_preview"] = self.guide_preview.image[1] if self.guide_preview.image else None
+            extra["guide_preview_status"] = self.guide_preview.status
         return {
             **data, **extra, "connection": self.connection_status(data),
+            "passive_enabled": bool(self.relay_telemetry_port),
             "mount_status": self.mount_status, "eaf_status": self.eaf_status,
         }
 
@@ -304,7 +313,8 @@ class Dashboard:
                 state = "checking"
         elif self.device and state in ("ok", "authentication_required") and data["observed_at"]:
             last_reply = datetime.fromisoformat(data["observed_at"]).timestamp()
-        return {"state": state, "asiair_ip": self.asiair_ip, "relay_ip": self.events, "last_reply_at": last_reply}
+        return {"state": state, "asiair_ip": self.asiair_ip,
+                "relay_ip": self.events if self.via_gateway else None, "last_reply_at": last_reply}
 
     def status(self) -> dict[str, Any]:
         if self.mode == "simulation":
@@ -420,13 +430,14 @@ def handler_for(
                 return
             if self.path == "/api/status":
                 self._json(dashboard.enriched_status())
-            elif self.path.split("?", 1)[0] == "/api/last-image":
-                with dashboard.preview.lock:
-                    image = dashboard.preview.image
+            elif self.path.split("?", 1)[0] in ("/api/last-image", "/api/guide-image"):
+                source = dashboard.guide_preview if self.path.startswith("/api/guide-image") else dashboard.preview
+                with source.lock:
+                    image = source.image
                 if image is None:
                     self.send_error(404)
                 else:
-                    self._send(image[0], "image/jpeg")
+                    self._send(image[0], image[1].get("mime", "image/jpeg"))
             elif (asset_path := "/planner" if self.path.startswith("/planner?") else self.path) in FILES:
                 asset, content_type = FILES[asset_path]
                 self._send(asset.read_bytes(), content_type)
@@ -528,9 +539,13 @@ def main() -> None:
     parser.add_argument("--lan-address", type=ipaddress.IPv4Interface, help="Indirizzo e prefisso Ethernet per la modalità eventi")
     parser.add_argument("--web-port", type=int, default=0, help="Porta HTTP locale, 0 per sceglierla automaticamente")
     parser.add_argument("--relay-telemetry", type=Path, help="Misure datate estratte da una cattura del relay")
-    parser.add_argument("--relay-telemetry-port", type=int, help="Porta HTTP delle misure live sul Raspberry")
+    parser.add_argument("--relay-telemetry-port", type=int, default=os.getenv("AIRCOCKPIT_RELAY_PORT") or None,
+                        help="Porta HTTP delle misure live sul Raspberry")
     parser.add_argument("--timeout", type=float, default=20)
     args = parser.parse_args()
+    if (args.events and args.asiair_address and args.events != args.asiair_address
+            and args.relay_telemetry_port is None and os.getenv("AIRCOCKPIT_AUTO_RELAY") == "1"):
+        args.relay_telemetry_port = 8091
     if not 0 <= args.web_port <= 65535:
         parser.error("Porta HTTP fuori intervallo")
     if args.relay_telemetry_port is not None and (not args.events or not 1 <= args.relay_telemetry_port <= 65535):
@@ -557,7 +572,10 @@ def main() -> None:
             threading.Thread(target=dashboard.monitor, daemon=True).start()
             threading.Thread(target=dashboard.monitor_guide, daemon=True).start()
             threading.Thread(target=dashboard.monitor_mount, daemon=True).start()
-            threading.Thread(target=dashboard.preview.monitor, args=(dashboard.events, dashboard.timeout, dashboard.stop_events), daemon=True).start()
+            native = os.getenv("AIRCOCKPIT_NATIVE_PREVIEW") == "1"
+            threading.Thread(target=dashboard.preview.monitor, args=(dashboard.events, dashboard.timeout, dashboard.stop_events, native), daemon=True).start()
+            if os.getenv("AIRCOCKPIT_GUIDE_PREVIEW") == "1":
+                threading.Thread(target=dashboard.guide_preview.monitor, args=(dashboard.events, dashboard.telemetry, dashboard.stop_events), daemon=True).start()
             if dashboard.relay_telemetry_port:
                 threading.Thread(target=dashboard.monitor_relay, daemon=True).start()
         print(f"AIRbridge Dashboard · http://{address}:{server.server_port}/", flush=True)

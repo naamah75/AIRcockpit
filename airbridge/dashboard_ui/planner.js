@@ -26,7 +26,7 @@ function updateIntegration() {
       * (field(sequence, "count").valueAsNumber || 0);
   }
   document.querySelector("#integration").textContent =
-    `Integrazione totale ${seconds.toLocaleString("it-IT", {maximumFractionDigits: 3})} s`;
+    `${tr("Integrazione totale")} ${seconds.toLocaleString(cockpitLocale, {maximumFractionDigits: 3})} s`;
 }
 
 function addSequence(container, sequence = {}) {
@@ -44,7 +44,7 @@ function addSequence(container, sequence = {}) {
 
 function addTargets(items) {
   if (items.length + targets.children.length > MAX_TARGETS) {
-    throw new Error(`La bozza può contenere al massimo ${MAX_TARGETS} target.`);
+    throw new Error(`${tr("La bozza può contenere al massimo")} ${MAX_TARGETS} ${tr("target.")}`);
   }
   for (const target of items) {
     const row = document.querySelector("#target-row").content.firstElementChild.cloneNode(true);
@@ -102,7 +102,7 @@ function validateDraft(data) {
   if (!data || data.format !== "AIRcockpit.draft.v1" || !["J2000", "per-target"].includes(data.epoch)
     || !text(data.name, 160) || !Array.isArray(data.targets)
     || !data.targets.length || data.targets.length > MAX_TARGETS || !data.targets.every(targetOk)) {
-    throw new Error("Controlla nome, coordinate e sequenze. La RA deve essere minore di 24 ore e l’esposizione maggiore di zero per i frame diversi dal bias.");
+    throw new Error(tr("Controlla nome, coordinate e sequenze. La RA deve essere minore di 24 ore e l’esposizione maggiore di zero per i frame diversi dal bias."));
   }
 }
 
@@ -131,7 +131,7 @@ function readDraft() {
 async function post(path, body, headers = {}) {
   const response = await fetch(path, {method: "POST", body, headers});
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Richiesta non riuscita.");
+  if (!response.ok) throw new Error(translatedError(data.error) || tr("Richiesta non riuscita."));
   return data;
 }
 
@@ -163,29 +163,29 @@ async function findTargets(mode, value) {
   )));
   document.querySelector("#matches").hidden = matches.length === 0;
   document.querySelector("#add-matches").hidden = mode !== "list" || matches.length <= 1;
-  if (!matches.length) notify("Nessun target trovato.");
+  if (!matches.length) notify(tr("Nessun target trovato."));
 }
 
 handleForm("catalogue", (inputs) => findTargets("search", inputs.value.value));
 handleForm("observing-list", (inputs) => findTargets("list", inputs.value.value));
 handleForm("csv-import", async (inputs) => {
   const file = inputs.file.files[0];
-  if (!file.size || file.size > MAX_BYTES) throw new Error("Scegli un CSV non vuoto di massimo 256 KB.");
+  if (!file.size || file.size > MAX_BYTES) throw new Error(tr("Scegli un CSV non vuoto di massimo 256 KB."));
   const {targets: items} = await post("/api/planner/import", file, {
     "X-Coordinate-Epoch": inputs.j2000.checked ? "J2000" : "",
     "X-Decimal-RA": inputs.decimalRa.value,
   });
   addTargets(items);
-  notify(`Target importati: ${items.length}`);
+  notify(`${tr("Target importati")} · ${items.length}`);
 });
 handleForm("asiair-share", async (inputs) => {
   const body = inputs.share_text.value.trim();
-  if (new TextEncoder().encode(body).length > MAX_BYTES) throw new Error("Il testo condiviso supera 256 KB.");
+  if (new TextEncoder().encode(body).length > MAX_BYTES) throw new Error(tr("Il testo condiviso supera 256 KB."));
   const result = await post("/api/planner/asiair-share", body);
   const wasEmpty = targets.children.length === 0;
   addTargets(result.targets);
   if (wasEmpty && draftName.value === draftName.defaultValue) draftName.value = result.name;
-  notify(`Target ASIAIR importati: ${result.targets.length}. Epoca delle coordinate non dichiarata.`);
+  notify(`${tr("Target ASIAIR importati")} · ${result.targets.length}. ${tr("Epoca delle coordinate non dichiarata.")}`);
 });
 
 for (const [id, items] of [
@@ -210,10 +210,10 @@ draft.addEventListener("submit", (event) => {
     const copy = readDraft();
     validateDraft(copy);
     const file = new Blob([JSON.stringify(copy, null, 2) + "\n"], {type: "application/json"});
-    if (file.size > MAX_BYTES) throw new Error("La bozza supera 256 KB.");
+    if (file.size > MAX_BYTES) throw new Error(tr("La bozza supera 256 KB."));
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = "aircockpit-piano.json";
+    link.download = cockpitEnglish ? "aircockpit-plan.json" : "aircockpit-piano.json";
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     notify("");
@@ -227,10 +227,10 @@ document.querySelector("#open-draft").addEventListener("change", async (event) =
   try {
     const file = input.files[0];
     if (!file) return;
-    if (file.size > MAX_BYTES) throw new Error("La bozza supera 256 KB.");
+    if (file.size > MAX_BYTES) throw new Error(tr("La bozza supera 256 KB."));
     const copy = JSON.parse(await file.text());
     validateDraft(copy);
-    if (targets.children.length && !window.confirm("Sostituire la bozza aperta?")) return;
+    if (targets.children.length && !window.confirm(tr("Sostituire la bozza aperta?"))) return;
     targets.replaceChildren();
     draftName.value = copy.name;
     addTargets(copy.targets);
@@ -252,7 +252,7 @@ if (["name", "ra_hours", "dec_deg"].some((key) => source.has(key))) {
   if (!name || name.length > 160 || !raText || !decText
     || !Number.isFinite(ra) || ra < 0 || ra >= 24
     || !Number.isFinite(dec) || dec < -90 || dec > 90) {
-    notify("L’URL Telescopius non contiene un nome e coordinate validi.");
+    notify(tr("L’URL Telescopius non contiene un nome e coordinate validi."));
   } else {
     const handoff = document.querySelector("#handoff");
     handoff.hidden = false;

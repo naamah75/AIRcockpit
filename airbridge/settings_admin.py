@@ -14,6 +14,7 @@ from . import telescopius
 ASSETS = Path(__file__).with_name("dashboard_ui")
 SETTINGS_HOST = "127.0.0.1:3003"
 FILES = {
+    "/i18n.js": ("i18n.js", "text/javascript"),
     "/": ("settings.html", "text/html"),
     "/settings.js": ("settings.js", "text/javascript"),
     "/style.css": ("style.css", "text/css"),

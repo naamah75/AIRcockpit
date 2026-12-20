@@ -13,9 +13,13 @@ services:
     pids_limit: 64
     environment:
       PYTHONDONTWRITEBYTECODE: "1"
+      AIRCOCKPIT_NATIVE_PREVIEW: ${AIRCOCKPIT_NATIVE_PREVIEW:-0}
+      AIRCOCKPIT_GUIDE_PREVIEW: ${AIRCOCKPIT_GUIDE_PREVIEW:-0}
       TELESCOPIUS_API_KEY: ${TELESCOPIUS_API_KEY:-}
       TELESCOPIUS_API_KEY_FILE: /app/settings/telescopius.key
       AIRCOCKPIT_ASIAIR_ADDRESS: ${AIRCOCKPIT_ASIAIR_ADDRESS:-}
+      AIRCOCKPIT_AUTO_RELAY: ${AIRCOCKPIT_AUTO_RELAY:-1}
+      AIRCOCKPIT_RELAY_PORT: ${AIRCOCKPIT_RELAY_PORT:-}
     volumes:
       - ../airbridge:/app/airbridge:ro
       - ../captures:/app/captures:ro
@@ -29,7 +33,7 @@ services:
       - -m
       - airbridge.dashboard
       - --events
-      - ${AIRBRIDGE_EVENT_HOST:?Specify the Raspberry Pi relay address}
+      - ${AIRCOCKPIT_HOST:-${AIRBRIDGE_EVENT_HOST:?Specify the ASIAIR or gateway IP}}
       - --lan-address
       - ${AIRBRIDGE_LAN_ADDRESS:?Specify the server LAN IPv4 address and prefix}
       - --web-port
@@ -38,8 +42,6 @@ services:
       - "20"
       - --relay-telemetry
       - /app/captures/relay-telemetry.json
-      - --relay-telemetry-port
-      - "8091"
     healthcheck:
       test:
         - CMD

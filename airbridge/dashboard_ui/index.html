@@ -7,6 +7,8 @@
   <title>Sessione ASIAIR · AIRcockpit</title>
   <link rel="icon" type="image/png" sizes="64x64" href="/status-assets/asiair-favicon.png">
   <link rel="stylesheet" href="/style.css">
+  <script src="/i18n.js" defer></script>
+  <script src="/stars.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body class="monitor-page">
@@ -121,6 +123,7 @@
         <p id="image-message">In attesa della prossima anteprima.</p>
       </div>
       <p class="subtle image-caption" id="image-name"></p>
+      <p class="subtle image-caption" id="star-estimate" hidden></p>
     </section>
 
     <div class="session-rail">
@@ -192,6 +195,14 @@
           <div class="metric"><dt>Codice errore guida</dt><dd id="guide-error-code">—</dd></div>
         </dl>
         <p class="metric-context"><span id="guide-note">In attesa di campioni di guida.</span> <time class="metric-age" id="guide-time" hidden></time></p>
+        <div id="guide-trend" hidden>
+          <canvas id="guide-plot" role="img" aria-label="Scostamenti di guida RA e DEC nel tempo"></canvas>
+          <p class="metric-context"><b>RA</b> · <b>DEC</b> · valori grezzi · <span id="guide-span"></span></p>
+        </div>
+        <div id="guide-view" hidden>
+          <img id="guide-image" alt="Ultima anteprima della camera guida" hidden>
+          <p class="metric-context"><span id="guide-caption"></span> <time id="guide-age" class="metric-age" hidden></time></p>
+        </div>
         <dl>
           <div class="metric"><dt>Camera guida</dt><dd id="guide-name">—</dd></div>
           <div class="metric"><dt>Stato guida</dt><dd id="guide-state">—</dd></div>
@@ -267,6 +278,26 @@
           <div class="metric" data-protected-read><dt>Limite di corsa</dt><dd id="eaf-limit">—</dd></div>
         </dl>
         <p class="metric-context" id="eaf-note" hidden></p>
+        <p class="metric-context" id="af-event" hidden></p>
+        <details class="focus-review">
+          <summary>Curva di autofocus</summary>
+          <p>Apri un registro ASIAIR (.txt o .log) oppure i file stepNN.json di un ciclo air-control. I dati restano nel browser.</p>
+          <div class="focus-actions">
+            <button type="button" id="af-open">Apri misure</button>
+            <input id="af-files" type="file" accept=".txt,.log,.json" multiple hidden>
+            <button type="button" id="af-clear" hidden>Chiudi dati</button>
+          </div>
+          <p id="af-message" role="status"></p>
+          <div id="af-result" hidden>
+            <select id="af-cycle" aria-label="Ciclo di autofocus importato"></select>
+            <p id="af-best"></p>
+            <canvas id="af-plot" role="img" aria-label="Misure di messa a fuoco per posizione EAF"></canvas>
+            <p id="af-caption"></p>
+            <details id="af-values"><summary>Campioni per posizione</summary>
+              <table><thead><tr><th>EAF</th><th>Misura</th><th>Fase</th></tr></thead><tbody id="af-rows"></tbody></table>
+            </details>
+          </div>
+        </details>
       </section>
       <section id="device-alimentazione" class="parameter-group" role="tabpanel" aria-labelledby="tab-alimentazione" tabindex="0" hidden>
         <h2 class="device-title">Alimentazione</h2>

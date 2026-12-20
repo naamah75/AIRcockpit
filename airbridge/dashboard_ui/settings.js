@@ -7,12 +7,12 @@ const feedback = document.querySelector("#key-feedback");
 async function request(options) {
   const response = await fetch("/api/settings", options);
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || "Richiesta non riuscita.");
+  if (!response.ok) throw new Error(translatedError(data.error) || tr("Richiesta non riuscita."));
   return data;
 }
 
 function showState(data) {
-  state.textContent = data.configured ? "Chiave configurata" : "Chiave da configurare";
+  state.textContent = data.configured ? tr("Chiave configurata") : tr("Chiave da configurare");
 }
 
 request()
@@ -20,7 +20,7 @@ request()
     showState(data);
     save.disabled = false;
   })
-  .catch(() => { state.textContent = "Impostazioni non raggiungibili. Controlla l’accesso SSH a Ubuntu."; });
+  .catch(() => { state.textContent = tr("Impostazioni non raggiungibili. Controlla l’accesso SSH a Ubuntu."); });
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -34,7 +34,7 @@ form.addEventListener("submit", async (event) => {
     });
     key.value = "";
     showState(data);
-    feedback.textContent = "Chiave salvata. Puoi usarla in Pianificazione.";
+    feedback.textContent = tr("Chiave salvata. Puoi usarla in Pianificazione.");
   } catch (error) {
     feedback.textContent = error.message;
   } finally {

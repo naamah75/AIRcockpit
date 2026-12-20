@@ -123,6 +123,7 @@ class Telemetry:
         self.image: dict[str, Any] | None = None
         self.exposure: dict[str, Any] | None = None
         self.guide: dict[str, Any] | None = None
+        self.guide_trace = deque(maxlen=180)
         self.guide_window: deque[tuple[float, float] | None] = deque(maxlen=GUIDE_WINDOW)
 
     def put(self, name: str, value: Any, stamp: float, source: str | None = None) -> None:
@@ -217,6 +218,7 @@ class Telemetry:
     def reset_guide_window(self) -> None:
         with self.lock:
             self.guide_window.clear()
+            self.guide_trace.clear()
 
     def guide_event(self, event: dict[str, Any], stamp: float) -> None:
         kind = event.get("Event")
@@ -234,6 +236,7 @@ class Telemetry:
 
         with self.lock:
             self.guide_window.append(None if dither or settle else (ra, dec))
+            self.guide_trace.append((stamp, ra, dec, bool(dither or settle)))
             samples = [point for point in self.guide_window if point is not None]
             rms_ra = pstdev(point[0] for point in samples) if len(samples) >= 2 else None
             rms_dec = pstdev(point[1] for point in samples) if len(samples) >= 2 else None
@@ -393,4 +396,5 @@ class Telemetry:
                 "last_image": self.image,
                 "exposure": self.exposure,
                 "guide": self.guide,
+                "guide_trace": list(self.guide_trace),
             }

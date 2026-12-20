@@ -8,6 +8,8 @@ import time
 from pathlib import PurePosixPath
 from typing import Any
 
+from .frames import current
+
 MAGIC = b"\x03\xc3\x00\x02\x00\x50"
 MAX_JPEG_TRANSFER = 8 * 1024 * 1024
 JPEG_TIMEOUT_SECONDS = 90
@@ -81,7 +83,7 @@ class Preview:
                 self.pending = (path, stamp)
                 self.wake.set()
 
-    def monitor(self, host: str, timeout: float, stop: threading.Event) -> None:
+    def monitor(self, host: str, timeout: float, stop: threading.Event, native=False) -> None:
         while not stop.is_set():
             if not self.wake.wait(1):
                 continue
@@ -91,6 +93,19 @@ class Preview:
             if pending is None:
                 continue
             path, stamp = pending
+            if native:
+                try:
+                    payload, mime = asyncio.run(current(host, timeout))
+                except (OSError, EOFError, ValueError):
+                    if stop.is_set():
+                        return
+                else:
+                    # The current frame has no confirmed association with the saved FITS.
+                    with self.lock:
+                        self.image = (payload, {"filename": "Fotogramma corrente · 4800",
+                                               "at": stamp, "received_at": time.time(), "mime": mime})
+                        self.status = "ok"
+                    continue
             try:
                 payload = asyncio.run(read_preview(host, 4801, path, timeout))
             except (OSError, EOFError, ValueError):
