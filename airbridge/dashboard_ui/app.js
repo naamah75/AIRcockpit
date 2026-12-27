@@ -585,7 +585,27 @@ function setConnectionLabel(label, tone) {
   badge.dataset.tone = tone;
 }
 
+let clientChecked = 0;
+function renderAndroid(state) {
+  const led = field("android-client");
+  led.hidden = !state || state === "disabled";
+  if (led.hidden) return;
+  const labels = {
+    connected: [tr("Android connesso"), "online"],
+    disconnected: [tr("Android disconnesso"), "offline"],
+    unidentified: [tr("Client esterno connesso"), "online"],
+    none: [tr("Nessun client esterno"), "offline"],
+    unknown: [tr("Client · stato ignoto"), "neutral"]
+  };
+  const [label, tone] = labels[state] ?? labels.unknown;
+  if (led.textContent !== label) led.textContent = label;
+  led.dataset.tone = tone;
+  led.title = tr("Connessioni TCP viste da AIRbridge. Apri per i dettagli.");
+}
+
 function renderConnection(data) {
+  clientChecked = performance.now();
+  renderAndroid(data.android_client);
   const link = data.connection ?? {};
   const labels = {
     online: [tr("ASIAIR collegato"), "online"],
@@ -661,6 +681,7 @@ async function update(manual = false) {
     render(await response.json());
   } catch {
     setConnectionLabel(tr("Monitor non raggiungibile"), "offline");
+    if (!field("android-client").hidden) renderAndroid("unknown");
     const notice = field("notice");
     notice.textContent = tr("Impossibile aggiornare la dashboard.");
     notice.hidden = false;
@@ -811,6 +832,7 @@ field("last-image").addEventListener("error", () => {
 update();
 window.setInterval(() => {
   if (document.hidden) return;
+  if (!field("android-client").hidden && performance.now() - clientChecked >= 8000) renderAndroid("unknown");
   const now = Date.now() / 1000;
   for (const badge of document.querySelectorAll(".metric-age[data-observed-at]:not([hidden])")) updateMetricAge(badge, now);
   renderExposureCountdown(now);

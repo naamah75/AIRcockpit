@@ -4,6 +4,15 @@
 const cockpitLocale = navigator.languages?.[0] || navigator.language || "en";
 const cockpitEnglish = !/^it(?:-|$)/i.test(cockpitLocale);
 const englishMessages = {
+  "Client esterni": "External clients",
+  "Android connesso": "Android connected",
+  "Android disconnesso": "Android disconnected",
+  "Client esterno connesso": "External client connected",
+  "Nessun client esterno": "No external client",
+  "Client · stato ignoto": "Client · unknown",
+  "Connessioni TCP viste da AIRbridge. Apri per i dettagli.": "TCP connections seen by AIRbridge. Open for details.",
+  "Il LED è verde quando un client esterno è connesso, rosso se non ce ne sono e grigio se mancano dati. Il rilevamento funziona anche se cambia l’indirizzo IP. La dicitura Android compare solo per un dispositivo configurato per IP.": "Green means an external client is connected, red means none are connected and grey means data is unavailable. Detection works even if the IP address changes. The Android label is reserved for a device configured by IP.",
+  "Il Raspberry esclude il server AIRcockpit. Una connessione aperta può restare in background. Le connessioni dirette al Wi-Fi dell’ASIAIR non passano dal Raspberry.": "The Raspberry Pi excludes the AIRcockpit server. Connections may remain open in the background. Direct connections to ASIAIR Wi-Fi bypass the Raspberry Pi.",
   "Sessione ASIAIR · AIRcockpit": "ASIAIR session · AIRcockpit",
   "Menu principale": "Main menu",
   "Sessione": "Session",

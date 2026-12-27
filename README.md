@@ -83,6 +83,26 @@ The service extracts selected readings from replies crossing the gateway and ser
 python -m airbridge.dashboard --events GATEWAY_IP --asiair-address ASIAIR_IP --relay-telemetry-port 8091 --web-port 3002
 ```
 
+### External client indicator
+
+The optional Pi service uses `ss` (iproute2) to check established IPv4 connections to the gateway on TCP 4400 and 4700. It excludes the dashboard host and reports only a status. No tablet address is required, even when DHCP assigns a new one.
+
+| Indicator | Meaning |
+| --- | --- |
+| Green | At least one external client is connected. A background app can keep a connection open. |
+| Red | No external connection was observed on these ports. |
+| Grey | Detection is unavailable, the relay is outdated or the last check expired after eight seconds. |
+
+This cannot identify the app, prove that a reading is fresh or detect a direct connection to ASIAIR Wi-Fi. The indicator is hidden when passive telemetry is disabled. The detection logic has been tested with simulated connections. Verification with a physical tablet is pending.
+
+New installations include the indicator. To update an existing active telemetry service from Windows, run the following command from the project root with OpenSSH, tar and sudo access to the Pi.
+
+```powershell
+.\deploy\install-android-indicator.ps1 -Raspberry USER@GATEWAY
+```
+
+The helper backs up the old relay and address list, clears the list for automatic detection and restarts the telemetry service. If you have reserved an address, you can optionally pass `-AndroidIP TABLET_IP` to label connections from that address as Android.
+
 ### When readings refresh in AIRcockpit
 
 With passive telemetry enabled, the Raspberry Pi can read selected measurements from ASIAIR replies passing through the gateway. The official app requests different measurements depending on the screen in use. The green connection indicator in AIRcockpit shows that the controller is responding. Check the age badge on each value to see when that measurement last arrived.

@@ -126,6 +126,7 @@ class Dashboard:
         self.asiair_ip = asiair_ip or device or (None if self.via_gateway else events)
         self.relay_telemetry = relay_telemetry
         self.relay_telemetry_port = relay_telemetry_port
+        self.client_sample = ("unknown", 0.0)
         self.stream_seen: float | None = None
         self.stream_confirmed = False
         self.mount_seen: float | None = None
@@ -257,6 +258,20 @@ class Dashboard:
                 if self.stop_events.wait(45):
                     return
 
+    def client_presence(self) -> str:
+        if not self.relay_telemetry_port:
+            return "disabled"
+        state, observed = self.client_sample
+        return state if time.monotonic() - observed < 8 else "unknown"
+
+    def accept_relay(self, data: Any) -> None:
+        state = _object(data).get("android_client")
+        if (_object(data).get("schema") != "aircockpit-relay/1"
+                or state not in ("connected", "disconnected", "unidentified", "none")):
+            state = "unknown"
+        self.client_sample = (state, time.monotonic())
+        self.telemetry.relay(data)
+
     def monitor_relay(self) -> None:
         while not self.stop_events.is_set():
             connection = HTTPConnection(self.events, self.relay_telemetry_port, timeout=2)
@@ -264,7 +279,7 @@ class Dashboard:
                 connection.request("GET", "/telemetry")
                 response = connection.getresponse()
                 if response.status == 200 and len(payload := response.read(4097)) <= 4096:
-                    self.telemetry.relay(json.loads(payload))
+                    self.accept_relay(json.loads(payload))
             except (OSError, HTTPException, ValueError):
                 pass
             finally:
@@ -292,6 +307,7 @@ class Dashboard:
         return {
             **data, **extra, "connection": self.connection_status(data),
             "passive_enabled": bool(self.relay_telemetry_port),
+            "android_client": self.client_presence(),
             "mount_status": self.mount_status, "eaf_status": self.eaf_status,
         }
 

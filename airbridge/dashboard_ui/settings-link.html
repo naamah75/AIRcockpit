@@ -67,6 +67,9 @@
       <article class="session planner-panel section">
         <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2"/></svg>Come leggere gli indicatori</h2>
         <p>Il LED verde indica che l’ASIAIR risponde. Il tempo in alto a destra su ogni misura indica quando è arrivato il campione. Dopo un minuto le letture protette diventano grigie e conservano l’ultimo valore.</p>
+        <h3 id="android-info">Client esterni</h3>
+        <p>Il LED è verde quando un client esterno è connesso, rosso se non ce ne sono e grigio se mancano dati. Il rilevamento funziona anche se cambia l’indirizzo IP. La dicitura Android compare solo per un dispositivo configurato per IP.</p>
+        <p>Il Raspberry esclude il server AIRcockpit. Una connessione aperta può restare in background. Le connessioni dirette al Wi-Fi dell’ASIAIR non passano dal Raspberry.</p>
         <p>Con la telemetria passiva attiva, AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.</p>
         <p><strong>Funzioni sospese.</strong> Quando l’ASIAIR richiede una verifica di autenticazione (challenge) sulla porta 4700, AIRcockpit si ferma. La sessione dell’app vale solo per quel dispositivo. Anche con l’app aperta, usa l’app ufficiale per leggere, modificare e inviare piani sull’ASIAIR, spegnerlo o riavviarlo.</p>
       </article>

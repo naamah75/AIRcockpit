@@ -7,6 +7,7 @@ import shutil
 import struct
 import subprocess
 import threading
+from pathlib import Path
 from collections import OrderedDict
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -184,6 +185,40 @@ def read_measurements(stream, device):
             flows.pop(key, None)
 
 
+def client_presence(rows, listen, peer, android):
+    """Classify incoming sessions on the LAN sockets, never the proxy's outgoing connections."""
+    external = set()
+    for row in rows.splitlines():
+        if not row.strip():
+            continue
+        local, remote = row.split()[-2:]
+        address, port = local.rsplit(":", 1)
+        sender = str(ipaddress.IPv4Address(remote.rsplit(":", 1)[0]))
+        if address == listen and port in ("4400", "4700") and sender not in (peer, listen):
+            external.add(sender)
+    if external.intersection(android):
+        return "connected"
+    if external:
+        return "unidentified"
+    return "disconnected" if android else "none"
+
+
+def read_presence(listen, peer):
+    try:
+        try:
+            config = Path("/etc/airbridge/android-clients").read_text(encoding="ascii")
+        except FileNotFoundError:
+            config = ""
+        android = {str(ipaddress.IPv4Address(item)) for item in config.split()}
+        result = subprocess.run(
+            ["ss", "-Htn4", "state", "established", "( sport = :4700 or sport = :4400 )"],
+            capture_output=True, text=True, timeout=0.6, check=True,
+        )
+        return client_presence(result.stdout, listen, peer, android)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "unknown"
+
+
 def handler_for(snapshot, lock, peer):
     class Handler(BaseHTTPRequestHandler):
         timeout = 3
@@ -192,8 +227,9 @@ def handler_for(snapshot, lock, peer):
             if self.client_address[0] != peer or self.path != "/telemetry":
                 self.send_error(404)
                 return
+            presence = read_presence(self.server.server_address[0], peer)
             with lock:
-                payload = json.dumps(snapshot).encode()
+                payload = json.dumps({**snapshot, "android_client": presence}).encode()
             self.send_response(200)
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")
