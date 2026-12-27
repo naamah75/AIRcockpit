@@ -36,6 +36,10 @@
       </div>
       <p class="subtle" id="connection-mode-note">Connessione diretta alla rete dell’ASIAIR o tramite LAN. AIRbridge è opzionale e può fornire telemetria passiva aggiuntiva. <a href="#info">Come ricevere i dati</a></p>
       <p class="subtle"><strong>Lingua</strong> · <span id="ui-language"></span></p>
+      <h3 id="direct-reader">Lettore diretto TCP 4700</h3>
+      <p><output id="direct-reader-state" aria-live="polite">Verifica collegamento</output></p>
+      <p class="subtle">Stato all’apertura della pagina. Il lettore sperimentale richiede AIRCOCKPIT_DIRECT_4700=1 sul server.</p>
+      <p>La versione pubblica non accetta chiavi RSA. Se il firmware richiede autenticazione, si ferma solo questo lettore. Restano disponibili gli eventi e le letture supportate sulla porta 4400.</p>
     </section>
     <section class="section session planner-panel" aria-labelledby="api-title">
       <h2 id="api-title"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4a5 5 0 1 1-1 9l-8 8H2v-4l8-8a5 5 0 0 1 4-5M16 8h.1"/></svg>Chiave API Telescopius</h2>
@@ -53,8 +57,9 @@
       </article>
       <article class="session planner-panel">
         <h2><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>Quando si aggiornano i dati?</h2>
-        <p><strong>Senza app</strong> puoi seguire gli eventi spontanei dell’ASIAIR e le letture disponibili di montatura e guida. Puoi sempre preparare bozze locali.</p>
-        <p><strong>Solo con AIRbridge e telemetria passiva</strong></p>
+        <p><strong>Senza app</strong> AIRcockpit riceve gli eventi e interroga montatura, guida ed EAF ove supportato sulla porta 4400. Dopo un ciclo riuscito attende 45 secondi.</p>
+        <p>Il lettore opzionale sulla 4700 richiede temperatura camera, potenza cooler, dati EAF, alimentazione e spazio di archiviazione. Attende dieci secondi fra cicli riusciti.</p>
+        <p><strong>Telemetria passiva aggiuntiva con AIRbridge</strong></p>
         <p>Collega lo smartphone o il tablet all’ASIAIR passando per AIRbridge. Attiva la telemetria passiva sul Raspberry e lascia in primo piano il pannello che ti interessa. Se ti colleghi direttamente al Wi-Fi dell’ASIAIR, le risposte non passano dal Raspberry.</p>
         <p>AIRcockpit mostra le misure che riceve. La sola apertura dell’app non garantisce che tutte le letture si aggiornino insieme.</p>
         <dl class="reading-guide">
@@ -71,7 +76,7 @@
         <p>Il LED è verde quando un client esterno è connesso, rosso se non ce ne sono e grigio se mancano dati. Il rilevamento funziona anche se cambia l’indirizzo IP. La dicitura Android compare solo per un dispositivo configurato per IP.</p>
         <p>Il Raspberry esclude il server AIRcockpit. Una connessione aperta può restare in background. Le connessioni dirette al Wi-Fi dell’ASIAIR non passano dal Raspberry.</p>
         <p>Con la telemetria passiva attiva, AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.</p>
-        <p><strong>Funzioni sospese.</strong> Quando l’ASIAIR richiede una verifica di autenticazione (challenge) sulla porta 4700, AIRcockpit si ferma. La sessione dell’app vale solo per quel dispositivo. Anche con l’app aperta, usa l’app ufficiale per leggere, modificare e inviare piani sull’ASIAIR, spegnerlo o riavviarlo.</p>
+        <p>Per gestire i piani sul dispositivo, spegnere o riavviare l’ASIAIR usa l’app ufficiale. La sua sessione non autorizza AIRcockpit.</p>
       </article>
     </section>
   </main>

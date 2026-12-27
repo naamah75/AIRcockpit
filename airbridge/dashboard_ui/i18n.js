@@ -214,7 +214,8 @@ const englishMessages = {
   "L’HFD stimato indica il diametro che racchiude metà della luce stellare, in pixel dell’anteprima. Il browser usa la mediana di almeno tre stelle in un campione centrale. Confronta immagini alla stessa scala e con lo stesso contrasto. Ricaricando la pagina si perde lo storico delle stime.": "Estimated HFD is the diameter enclosing half the light from a star, in preview pixels. The browser uses the median of at least three stars in a central sample. Compare images at the same scale and contrast. Reloading clears the estimate history.",
   "Quando si aggiornano i dati?": "When do readings update?",
   "Senza app": "Without the app",
-  "puoi seguire gli eventi spontanei dell’ASIAIR e le letture disponibili di montatura e guida. Puoi sempre preparare bozze locali.": "you can monitor ASIAIR events and available mount and guiding data. Local drafts are always available.",
+  "AIRcockpit riceve gli eventi e interroga montatura, guida ed EAF ove supportato sulla porta 4400. Dopo un ciclo riuscito attende 45 secondi.": "AIRcockpit receives events and queries the mount, guider and EAF where supported on port 4400. It waits 45 seconds after a successful cycle.",
+  "Il lettore opzionale sulla 4700 richiede temperatura camera, potenza cooler, dati EAF, alimentazione e spazio di archiviazione. Attende dieci secondi fra cicli riusciti.": "The optional reader on port 4700 requests camera temperature, cooler power, EAF data, power supply readings and storage. It waits ten seconds between successful cycles.",
   "Con l’app ASIAIR": "With the ASIAIR app",
   "AIRcockpit mostra le misure che riceve. La sola apertura dell’app non garantisce che tutte le letture si aggiornino insieme.": "AIRcockpit displays the measurements it receives. Opening the app alone does not guarantee simultaneous updates.",
   "App in background": "App in the background",
@@ -227,8 +228,10 @@ const englishMessages = {
   "Come leggere gli indicatori": "Reading the indicators",
   "Il LED verde indica che l’ASIAIR risponde. Il tempo in alto a destra su ogni misura indica quando è arrivato il campione. Dopo un minuto le letture protette diventano grigie e conservano l’ultimo valore.": "Green means the ASIAIR is responding. Each badge shows the age of its reading. After one minute, protected readings turn grey and keep the last value.",
   "Con la telemetria passiva attiva, AIRcockpit consulta il Raspberry ogni due secondi e stima la potenza moltiplicando volt e ampere. Il registro raggruppa le letture identiche. Gli eventi spontanei e le letture dirette della montatura e della guida possono continuare anche con l’app in background.": "With passive telemetry enabled, AIRcockpit polls the Raspberry Pi every two seconds and estimates watts from voltage and current. The log groups identical readings. Events and direct mount and guiding readings can continue with the app in the background.",
-  "Funzioni sospese.": "Features on hold.",
-  "Quando l’ASIAIR richiede una verifica di autenticazione (challenge) sulla porta 4700, AIRcockpit si ferma. La sessione dell’app vale solo per quel dispositivo. Anche con l’app aperta, usa l’app ufficiale per leggere, modificare e inviare piani sull’ASIAIR, spegnerlo o riavviarlo.": "AIRcockpit stops when ASIAIR requests authentication on port 4700. The official app session is specific to its device. Use that app to read, edit and upload plans, shut down or restart your ASIAIR.",
+  "Lettore diretto TCP 4700": "Direct TCP 4700 reader",
+  "Stato all’apertura della pagina. Il lettore sperimentale richiede AIRCOCKPIT_DIRECT_4700=1 sul server.": "Status at page load. The experimental reader requires AIRCOCKPIT_DIRECT_4700=1 on the server.",
+  "La versione pubblica non accetta chiavi RSA. Se il firmware richiede autenticazione, si ferma solo questo lettore. Restano disponibili gli eventi e le letture supportate sulla porta 4400.": "The public build does not accept RSA keys. If the firmware requires authentication, only this reader stops. Events and supported queries on port 4400 remain available.",
+  "Per gestire i piani sul dispositivo, spegnere o riavviare l’ASIAIR usa l’app ufficiale. La sua sessione non autorizza AIRcockpit.": "Use the official app to manage plans on the device, shut down or restart ASIAIR. Its session does not authorize AIRcockpit.",
   "Verifica della configurazione…": "Checking configuration…",
   "Nuova chiave API": "New API key",
   "Salva chiave": "Save key",
@@ -471,7 +474,7 @@ const englishMessages = {
   "Collegamento diretto": "Direct connection",
   "Configurazione sul server": "Server configuration",
   "Connessione diretta alla rete dell’ASIAIR o tramite LAN. AIRbridge è opzionale e può fornire telemetria passiva aggiuntiva.": "Connect directly over ASIAIR Wi-Fi or your LAN. AIRbridge is optional and can provide additional passive telemetry.",
-  "Solo con AIRbridge e telemetria passiva": "Only with AIRbridge and passive telemetry",
+  "Telemetria passiva aggiuntiva con AIRbridge": "Additional passive telemetry via AIRbridge",
   "Simulazione locale": "Local simulation",
   "Connessione non disponibile": "Connection unavailable",
   "Lingua": "Language",
@@ -524,14 +527,33 @@ if (cockpitEnglish) {
   const draft = document.getElementById("draft-name");
   if (draft) draft.defaultValue = tr(draft.defaultValue);
 }
+function readerStatus(state) {
+  const labels = new Map([
+    ["disabled", ["Disattivato", "Disabled"]],
+    ["idle", ["In attesa", "Idle"]],
+    ["connecting", ["Connessione in corso", "Connecting"]],
+    ["ok", ["Letture attive", "Polling active"]],
+    ["partial", ["Letture parziali", "Partial readings"]],
+    ["no_data", ["Nessun dato disponibile", "No data available"]],
+    ["authentication_required", ["Autenticazione richiesta", "Authentication required"]],
+    ["rejected", ["Lettura rifiutata", "Read rejected"]],
+    ["unavailable", ["Connessione non riuscita", "Connection failed"]]
+  ]);
+  return (labels.get(state) ?? ["Stato sconosciuto", "Unknown status"])[cockpitEnglish ? 1 : 0];
+}
 const connectionMode = document.getElementById("connection-mode");
 if (connectionMode) {
+  const reader = document.getElementById("direct-reader-state");
   document.getElementById("ui-language").textContent = tr("Italiano · sistema");
   fetch("/api/status").then(response => {
     if (!response.ok) throw Error();
     return response.json();
   }).then(data => {
+    if (reader) reader.textContent = readerStatus(data.direct_4700);
     connectionMode.value = ["simulation","capture"].includes(data.mode) ? data.mode :
       data.connection?.relay_ip ? "airbridge-lan" : data.connection?.asiair_ip ? "direct" : "unknown";
-  }).catch(() => { connectionMode.value = "unknown"; });
+  }).catch(() => {
+    connectionMode.value = "unknown";
+    if (reader) reader.textContent = readerStatus();
+  });
 }

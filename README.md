@@ -22,6 +22,8 @@ The interface follows the browser’s preferred language. Italian locales use It
 
 ### Experimental direct polling on TCP 4700
 
+Open **Settings → Direct TCP 4700 reader** to see the reader state at page load. Refresh the page to check again. **Disabled** means the reader is off. **Partial readings** means at least one group of measurements was received. **Authentication required** means this reader stopped before polling. The public dashboard has no RSA key import. The Telescopius API key is for catalogue searches only.
+
 The [public collector](airbridge/camera_collector.py) can request camera temperature, cooler power, EAF position and temperature, input voltage and current, and free and total storage. Watts are estimated from volts × amps. This optional reader is off by default. It requires a device that accepts the public client's normal access checks.
 
 To try it, set `AIRCOCKPIT_DIRECT_4700=1` in the Compose environment or start the dashboard from PowerShell with a reachable ASIAIR address.
@@ -164,6 +166,10 @@ node tests/locale.js
 node tests/stars.js
 node tests/focus.js
 ```
+
+## Credits and access
+
+The development work on authenticated ASIAIR communication drew on [cpius/air-control](https://github.com/cpius/air-control) by Mads Dørup (MIT). Credit for the reference implementation belongs to that project. This distribution uses the public AIRcockpit client and includes neither the reference challenge handler nor a device credential. For questions about access to your device, contact ZWO directly. Do not post keys, private configuration or packet captures in issues.
 
 ## License
 

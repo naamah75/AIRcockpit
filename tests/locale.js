@@ -18,6 +18,10 @@ for (const language of ["it-IT","it-CH","en-US","en-GB","de-DE"]) {
   assert.equal(label.data, italian ? "  Pianificazione " : "  Planning ");
   assert.equal(draft.defaultValue, italian ? "Nuovo piano" : "New plan");
   assert.equal(ctx.tr("EAF"), "EAF");
+  assert.equal(ctx.readerStatus("disabled"), italian ? "Disattivato" : "Disabled");
+  assert.equal(ctx.readerStatus("authentication_required"), italian ? "Autenticazione richiesta" : "Authentication required");
+  assert.equal(ctx.readerStatus("partial"), italian ? "Letture parziali" : "Partial readings");
+  assert.equal(ctx.readerStatus(), italian ? "Stato sconosciuto" : "Unknown status");
   assert.equal(ctx.tr(" fa"), italian ? " fa" : " ago");
   if (!italian) {
     assert.equal(ctx.translatedError("Riga 2: Il target deve avere un nome"), "Row 2: The target must have a name");
