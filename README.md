@@ -1,22 +1,32 @@
 # AIRcockpit
 
-**AIRcockpit is a standalone dashboard for ZWO ASIAIR.** Connect your computer directly to the ASIAIR Wi-Fi network or use its reachable address on your local network. You can monitor an imaging session, review previews and prepare capture plans without a Raspberry Pi or AIRbridge.
+**AIRcockpit actively requests telemetry from ZWO ASIAIR and listens for live events.** You can monitor a session with the official app closed. Connect your computer to ASIAIR Wi-Fi or use the device's reachable LAN address. Direct monitoring, available previews and local planning work without a Raspberry Pi.
 
 The interface follows the browser’s preferred language. Italian locales use Italian. All other locales use English. Dates and numbers follow the browser locale. Each visitor can use a different language on the same server.
 
 [AIRbridge](https://github.com/naamah75/AIRbridge) is an optional gateway for network routing and additional passive telemetry. The Python package in this repository is named `airbridge` for compatibility. Everything needed for direct monitoring is included here.
 
-## Direct connection or optional gateway
+## How AIRcockpit gets its readings
 
-AIRcockpit monitors physical devices in **read-only mode**. Development of features requiring an authentication challenge is on hold. Open **Info** in the dashboard for the in-app guide.
+**Read-only describes what AIRcockpit can change.** The dashboard in this repository sends its own queries to the device. It leaves equipment settings and running exposures untouched.
 
-| Setup | Available features |
+| Source | What happens in the public dashboard |
 | --- | --- |
-| Direct connection, official app closed | Spontaneous events, available mount and guiding data on TCP 4400, previews when available, and local planning. |
-| Official app open on your phone or tablet | [Enable passive telemetry](#optional-passive-telemetry) and connect to ASIAIR through AIRbridge. Keep the relevant panel in the foreground. Connecting directly to ASIAIR Wi-Fi bypasses the gateway. |
-| App in the background or showing another panel | Some readings can stop. Check each age badge. After one minute, protected fields turn grey and keep the last value. The connection light alone cannot confirm fresh measurements. |
+| **Active polling · TCP 4400** | AIRcockpit asks for mount status and coordinates, guide camera gain, binning, exposure, sensor details, guiding state and settings. It also queries the EAF where supported. After a successful cycle it waits 45 seconds before starting the next one. No phone or tablet is needed. |
+| **Live events · TCP 4700 and 4400** | ASIAIR pushes events such as exposure progress, saved frames, temperature and cooler updates on 4700, and guide steps on 4400. These arrive as the device emits them, independently of the polling cycle. |
+| **Optional passive telemetry · AIRbridge** | The Raspberry Pi observes selected replies crossing the gateway. AIRcockpit checks the relay every two seconds. This can add voltage, current, focuser and camera readings when the official app requests them. [See the setup and field test](#optional-passive-telemetry). |
 
-The official app authenticates its own connection. Opening it does not authorize AIRcockpit to read, change or upload plans directly, shut down or restart your device. Use the official app for those operations. You can still import **Plan → Share** text into a local draft.
+**What if I close the ZWO app?** Direct queries and event streams continue. For example, the guide camera gain can refresh while a voltage reading ages. Check the timestamp on each value. After a minute, protected fields turn grey and retain their last sample. A connection light alone cannot tell you whether a particular measurement is current.
+
+**Field check on an ASIAIR Mini** · On 20 December 2026, during one minute in Station Mode through AIRbridge (firmware 3.1, build 15.71), we recorded two direct mount and guide read cycles, 13 camera temperature updates and six cooler updates. The relay saw the guide gain and binning replies from those same queries. Voltage, current and EAF timestamps stayed unchanged. The tablet screen was unknown. Seeing a reply at the gateway does not identify which client requested it.
+
+### Authenticated telemetry in the development build
+
+A separate AIRcockpit server build also queries **TCP 4700 directly** for camera temperature, cooler power, EAF data, power supply and storage. With an authenticated connection, those queries can run without keeping the corresponding ZWO app panels open. An authenticated session was verified on the Mini on 26 December 2026. **That collector is not included in this repository.** The quick start below runs the public dashboard described in the table.
+
+### Device control in the public dashboard
+
+The official app authenticates its own connection. Use it to manage plans on the device, shut down or restart ASIAIR. You can import **Plan → Share** text into a local AIRcockpit draft.
 
 ## Quick start
 
@@ -103,7 +113,7 @@ New installations include the indicator. To update an existing active telemetry 
 
 The helper backs up the old relay and address list, clears the list for automatic detection and restarts the telemetry service. If you have reserved an address, you can optionally pass `-AndroidIP TABLET_IP` to label connections from that address as Android.
 
-### When readings refresh in AIRcockpit
+### When passive readings refresh
 
 With passive telemetry enabled, the Raspberry Pi can read selected measurements from ASIAIR replies passing through the gateway. The official app requests different measurements depending on the screen in use. The green connection indicator in AIRcockpit shows that the controller is responding. Check the age badge on each value to see when that measurement last arrived.
 
@@ -117,7 +127,7 @@ We tested an ASIAIR Mini running firmware 3.1 (15.71) in Station Mode through AI
 
 For continuous voltage and current readings on this setup, keep the Power panel visible. AIRcockpit polls the gateway every two seconds and estimates watts from voltage × current. The event log groups repeated values. Individual readings may refresh at different rates on other app versions and devices.
 
-This observation was read-only. The separate AIRcockpit connection still received an authentication challenge while the tablet was connected.
+These results describe the passive setup. The tablet authenticated its own session. The public dashboard continued its independent TCP 4400 queries.
 
 ## Planning and settings
 
