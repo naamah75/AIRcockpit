@@ -268,6 +268,9 @@ class Telemetry:
             self.guide = {**step, **{key: value for key, value in quality.items() if value is not None}}
 
     def relay(self, snapshot: Any) -> None:
+        self.ingest(snapshot, "relay_live")
+
+    def ingest(self, snapshot: Any, source: str) -> None:
         with self.lock:
             for entry in relay_entries(snapshot, live=True):
                 stamp = entry["at"]
@@ -276,8 +279,8 @@ class Telemetry:
                     if stamp > self.metrics.get(key, {}).get("at", 0)
                 }
                 for key, value in readings.items():
-                    self.put(key, value, stamp, entry["source"])
-                self.record_readings(entry["event"], stamp, readings, entry["source"])
+                    self.put(key, value, stamp, source)
+                self.record_readings(entry["event"], stamp, readings, source)
 
     def mount(self, state: dict[str, Any], stamp: float) -> None:
         ra = bounded(state.get("RA"), 0, 24)

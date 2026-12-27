@@ -20,9 +20,22 @@ The interface follows the browser’s preferred language. Italian locales use It
 
 **Field check on an ASIAIR Mini** · On 20 December 2026, during one minute in Station Mode through AIRbridge (firmware 3.1, build 15.71), we recorded two direct mount and guide read cycles, 13 camera temperature updates and six cooler updates. The relay saw the guide gain and binning replies from those same queries. Voltage, current and EAF timestamps stayed unchanged. The tablet screen was unknown. Seeing a reply at the gateway does not identify which client requested it.
 
-### Authenticated telemetry in the development build
+### Experimental direct polling on TCP 4700
 
-A separate AIRcockpit server build also queries **TCP 4700 directly** for camera temperature, cooler power, EAF data, power supply and storage. With an authenticated connection, those queries can run without keeping the corresponding ZWO app panels open. An authenticated session was verified on the Mini on 26 December 2026. **That collector is not included in this repository.** The quick start below runs the public dashboard described in the table.
+The [public collector](airbridge/camera_collector.py) can request camera temperature, cooler power, EAF position and temperature, input voltage and current, and free and total storage. Watts are estimated from volts × amps. This optional reader is off by default. It requires a device that accepts the public client's normal access checks.
+
+To try it, set `AIRCOCKPIT_DIRECT_4700=1` in the Compose environment or start the dashboard from PowerShell with a reachable ASIAIR address.
+
+```powershell
+$env:AIRCOCKPIT_DIRECT_4700 = "1"
+python -m airbridge.dashboard --events ASIAIR_IP --web-port 3002
+```
+
+The reader waits ten seconds between successful cycles. The event log labels its samples **ASIAIR · TCP 4700**. Check `direct_4700` in `/api/status` for the reader state. Unsupported measurements may yield `partial`. If all readings are unavailable, it stops with `no_data`. Network failures trigger a two-minute retry delay. Remove the variable and restart the dashboard to disable it.
+
+**Firmware compatibility.** If the device requires challenge authentication, this reader stops with `authentication_required` and the dashboard displays a notice. Independent event monitoring and TCP 4400 polling continue. No authentication key or challenge-response implementation is included. The authenticated session observed on a Mini with firmware 3.1 (15.71) on 26 December 2026 used a separate development build. Expect this public reader to stop at the authentication check on that firmware.
+
+The public reader has been tested with the loopback simulator, including partial responses and authentication refusal. Physical-device compatibility remains unverified.
 
 ### Device control in the public dashboard
 

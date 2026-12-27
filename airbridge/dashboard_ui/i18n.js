@@ -4,6 +4,8 @@
 const cockpitLocale = navigator.languages?.[0] || navigator.language || "en";
 const cockpitEnglish = !/^it(?:-|$)/i.test(cockpitLocale);
 const englishMessages = {
+  "4700 · autenticazione richiesta": "4700 · authentication required",
+  "4700 · lettura rifiutata": "4700 · read rejected",
   "Client esterni": "External clients",
   "Android connesso": "Android connected",
   "Android disconnesso": "Android disconnected",

@@ -114,6 +114,7 @@ const eventStates = {
 
 const eventSources = {
   app_capture: tr("PCAP Android"), relay_capture: tr("PCAP Raspberry"), relay_live: "Raspberry",
+  direct_4700: "ASIAIR · TCP 4700",
   direct: tr("Lettura AIRcockpit"),
 };
 const captureSources = new Set(["app_capture", "relay_capture"]);
@@ -236,7 +237,7 @@ function readingText(key, value, source) {
     guide_sensor_width: tr("Larghezza "), guide_sensor_height: tr("Altezza "), guide_pixel_um: "Pixel ",
     guide_focal_length_mm: tr("Focale "),
   }[key] ?? "";
-  const suffix = key === "power_w" && (source === "relay_capture" || source === "relay_live") ? tr(" stimati") : "";
+  const suffix = key === "power_w" && ["relay_capture", "relay_live", "direct_4700"].includes(source) ? tr(" stimati") : "";
   return prefix + number.format(value) + (unit ? " " + unit : "") + suffix;
 }
 
@@ -381,7 +382,7 @@ function renderTelemetry(data) {
   const activeFlags = powerFlags.filter((key) => metrics[key]?.value === true && Date.now() / 1000 - metrics[key].at < 180);
   const powerNote = field("power-note");
   powerNote.dataset.alert = String(activeFlags.length > 0);
-  const powerCapture = ["relay_live", "relay_capture"].includes(metrics.power_w?.source);
+  const powerCapture = ["relay_live", "relay_capture", "direct_4700"].includes(metrics.power_w?.source);
   field("watts-label").textContent = powerCapture ? tr("Potenza stimata") : tr("Potenza totale");
   const noElectricalData = !["input_voltage_v", "input_current_a", "power_w"].some((key) => metrics[key]);
   powerNote.textContent = [
@@ -606,6 +607,10 @@ function renderAndroid(state) {
 function renderConnection(data) {
   clientChecked = performance.now();
   renderAndroid(data.android_client);
+  const direct = field("direct-4700");
+  direct.hidden = !["authentication_required", "rejected"].includes(data.direct_4700);
+  if (!direct.hidden) direct.textContent = data.direct_4700 === "authentication_required"
+    ? tr("4700 · autenticazione richiesta") : tr("4700 · lettura rifiutata");
   const link = data.connection ?? {};
   const labels = {
     online: [tr("ASIAIR collegato"), "online"],

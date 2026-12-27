@@ -16,6 +16,7 @@ from typing import Any
 
 from .client import ASIAIRClient, AuthenticationRequired, ProtocolError, RemoteError
 from .live import listen
+from .camera_collector import CameraCollector
 from .planner import MAX_IMPORT_BYTES, import_csv, parse_asiair_share
 from .preview import Preview, image_path
 from .frames import GuidePreview
@@ -134,6 +135,10 @@ class Dashboard:
         self.eaf_status: str | None = None
         self.stop_events = threading.Event()
         self.telemetry = Telemetry()
+        self.camera_collector = (
+            CameraCollector(events, timeout, self.telemetry, self.stop_events)
+            if events and os.getenv("AIRCOCKPIT_DIRECT_4700") == "1" else None
+        )
         self.preview = Preview()
         self.guide_preview = GuidePreview()
         if events:
@@ -308,6 +313,7 @@ class Dashboard:
             **data, **extra, "connection": self.connection_status(data),
             "passive_enabled": bool(self.relay_telemetry_port),
             "android_client": self.client_presence(),
+            "direct_4700": self.camera_collector.state if self.camera_collector else "disabled",
             "mount_status": self.mount_status, "eaf_status": self.eaf_status,
         }
 
@@ -588,6 +594,8 @@ def main() -> None:
             threading.Thread(target=dashboard.monitor, daemon=True).start()
             threading.Thread(target=dashboard.monitor_guide, daemon=True).start()
             threading.Thread(target=dashboard.monitor_mount, daemon=True).start()
+            if dashboard.camera_collector:
+                threading.Thread(target=dashboard.camera_collector.run, daemon=True).start()
             native = os.getenv("AIRCOCKPIT_NATIVE_PREVIEW") == "1"
             threading.Thread(target=dashboard.preview.monitor, args=(dashboard.events, dashboard.timeout, dashboard.stop_events, native), daemon=True).start()
             if os.getenv("AIRCOCKPIT_GUIDE_PREVIEW") == "1":
